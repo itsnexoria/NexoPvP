@@ -1,0 +1,89 @@
+package dev.pvpai.combat.strategies;
+
+import dev.pvpai.ai.decision.Situation;
+import dev.pvpai.ai.memory.OpponentProfile;
+import dev.pvpai.combat.CombatContext;
+import dev.pvpai.combat.CombatStyle;
+import dev.pvpai.movement.MovementController;
+import dev.pvpai.utils.Aim;
+import dev.pvpai.utils.Inv;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Hand;
+
+import java.util.function.Predicate;
+
+/**
+ * Mace: damage scales with fall distance, so the AI builds height first.
+ *
+ * Phases (with wind charges): 0 grounded -> jump (phase 1) -> a few ticks into the jump look straight
+ * down and pop a wind charge for extra height (phase 2, airborne) -> steer at the target in the air and
+ * smash when falling with fallDistance >= 1.5 and in reach -> landing returns to phase 0.
+ * Without wind charges it still hops and swings opportunistically while falling.
+ */
+public final class MaceStrategy extends MeleeStrategy {
+    private int phase, timer, lastWind = -100, landedTicks;
+
+    @Override public CombatStyle style() { return CombatStyle.MACE; }
+    @Override public boolean available(MinecraftClient mc) { return mc.player != null && Inv.has(mc.player, Inv::mace); }
+    @Override public double offensiveness() { return 0.9; }
+    @Override protected Predicate<ItemStack> weapon() { return Inv::mace; }
+    @Override protected double threshold() { return 0.85; }
+
+    private static boolean windCharge(ItemStack s) { return Inv.is(s, "wind_charge"); }
+
+    @Override
+    public void tick(CombatContext c) {
+        var p = c.me;
+        boolean grounded = p.isOnGround();
+        boolean hasWind = Inv.has(p, MaceStrategy::windCharge);
+
+        if (grounded) { landedTicks++; if (phase == 2 && landedTicks > 3) phase = 0; if (phase == 1 && landedTicks > 6) phase = 0; }
+        else landedTicks = 0;
+
+        // Phase 1 -> 2: mid-jump, throw a wind charge straight down.
+        if (phase == 1 && !grounded && --timer <= 0) {
+            int w = Inv.bring(c.mc, MaceStrategy::windCharge, s -> 0);
+            if (w >= 0) {
+                Inv.select(p, w);
+                p.setPitch(90f);
+                c.mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
+                lastWind = c.tick;
+            }
+            phase = 2;
+            return; // mace re-equipped next tick
+        }
+
+        int slot = Inv.bring(c.mc, Inv::mace, Inv::tier);
+        if (slot >= 0) Inv.select(p, slot);
+        Aim.toward(p, c.aimPoint(), 45f);
+        c.move.want(MovementController.Intent.CLOSE, 2.2);
+        c.move.noStrafe = !grounded; // steer straight in the air
+
+        // Phase 0 -> 1: start the launch when the target is close enough to reach after rising.
+        if (phase == 0 && grounded && hasWind && c.tick - lastWind > 40 && c.s.dist < 8 && c.s.dist > 1.5 && landedTicks > 2) {
+            c.move.forceJump = true;
+            phase = 1; timer = 3;
+        } else if (phase == 0 && grounded && !hasWind && c.ready(0.85) && c.s.reach < 4.0) {
+            c.move.forceJump = true; // wind-free fallback: hop so the hit lands on the way down
+        }
+
+        boolean falling = !grounded && p.getVelocity().y < -0.05;
+        double fall = p.fallDistance;
+        boolean smash = falling && fall >= 1.5;
+        boolean aligned = Aim.error(p, c.aimPoint()) < 18;
+        if (c.s.reach <= reach() && aligned && c.ready(0.85) && (smash || grounded && !hasWind || fall >= 0.5 && falling)) c.attack();
+    }
+
+    @Override
+    public double suitability(Situation s, OpponentProfile p) {
+        boolean wind = MinecraftClient.getInstance().player != null && Inv.has(MinecraftClient.getInstance().player, MaceStrategy::windCharge);
+        double v = 0.30 + (wind ? 0.35 : 0.0);
+        if (!s.tBlocking) v += 0.1;
+        if (s.tArmor > 14) v += 0.1;                       // smash damage ignores a lot of armor's impact
+        if (s.tWeapon.equals("mace")) v -= 0.05;
+        if (s.hazard) v -= 0.2;                            // don't launch near lava/void
+        if (s.myHpFrac < 0.4) v -= 0.15;
+        return v;
+    }
+}

@@ -1,0 +1,13 @@
+package net.minecraft.util.math;
+public final class BlockPos {
+    private final int x, y, z;
+    public BlockPos(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
+    public int getX() { return x; } public int getY() { return y; } public int getZ() { return z; }
+    public BlockPos add(int a, int b, int c) { return new BlockPos(x + a, y + b, z + c); }
+    public BlockPos up() { return add(0, 1, 0); } public BlockPos up(int n) { return add(0, n, 0); }
+    public BlockPos down() { return add(0, -1, 0); } public BlockPos down(int n) { return add(0, -n, 0); }
+    public long asLong() { return ((long) x & 0x3FFFFFFL) << 38 | ((long) z & 0x3FFFFFFL) << 12 | ((long) y & 0xFFFL); }
+    @Override public boolean equals(Object o) { return o instanceof BlockPos b && b.x == x && b.y == y && b.z == z; }
+    @Override public int hashCode() { return java.util.Objects.hash(x, y, z); }
+    @Override public String toString() { return "(" + x + "," + y + "," + z + ")"; }
+}

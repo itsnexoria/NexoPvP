@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "nexopvp",
+  "version": "${version}",
+  "name": "NexoPvP",
+  "description": "NexoPvP: client-side adaptive PvP AI with persistent learning and an optional LLM strategist. F6 opens the control panel, F7 toggles the AI.",
+  "authors": ["Server Owner"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.nexopvp.client.NexoPvPClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
