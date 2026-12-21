@@ -14,7 +14,7 @@ public final class InventoryManager {
         if (s.isEmpty()) return false;
         if (Inv.meleeWeapon(s) || Inv.healPotion(s) || Inv.safeFood(s)) return true;
         return switch (Inv.id(s)) {
-            case "golden_apple", "enchanted_golden_apple", "ender_pearl", "water_bucket", "end_crystal", "obsidian", "wind_charge", "cobweb" -> true;
+            case "golden_apple", "enchanted_golden_apple", "ender_pearl", "water_bucket", "end_crystal", "obsidian", "wind_charge", "cobweb", "fishing_rod" -> true;
             case "firework_rocket" -> elytra;
             default -> false;
         };

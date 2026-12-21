@@ -61,6 +61,7 @@ public final class AiConfig {
     public boolean useSimPriors = true;          // weak simulator priors for unfamiliar opponents
     public boolean loadoutAdaptation = true;     // let the current inventory shape style choice and caution
     public boolean crystalDefense = true;        // break end crystals that would hurt us
+    public boolean useRod = true;                // fishing-rod pull
     public boolean sTap = true;                  // step back after every third hit
     public boolean dodgeProjectiles = true;      // sidestep incoming arrows
     public boolean useCobwebs = true;            // trap the target with a cobweb

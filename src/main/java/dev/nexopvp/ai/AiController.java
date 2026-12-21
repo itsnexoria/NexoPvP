@@ -65,6 +65,7 @@ public final class AiController {
     private int dodgeUntil, dodgeDir = 1, poppedUntil;
     private boolean targetHadTotem;
     private String kitSeen = "";
+    public final dev.nexopvp.combat.RodTrick rod = new dev.nexopvp.combat.RodTrick();
     public final dev.nexopvp.combat.WebTrap web = new dev.nexopvp.combat.WebTrap();
     public final dev.nexopvp.combat.RangedHarass ranged = new dev.nexopvp.combat.RangedHarass();
 
@@ -292,7 +293,7 @@ public final class AiController {
         } else if (state == AiState.RETREATING) {
             move.want(MovementController.Intent.RETREAT, 8);
         } else if (state == AiState.ENGAGING && cfg.autonomousCombat) {
-            if (!web.tick(ctx) && !ranged.tick(ctx)) combat.tick(ctx);
+            if (!rod.tick(ctx) && !web.tick(ctx) && !ranged.tick(ctx)) combat.tick(ctx);
             // Pursue a fleeing target instead of standing still when it opens a gap.
             if (cfg.pursueFleeing && sit.dist > 6 && sit.closing < -0.1) move.want(MovementController.Intent.PURSUE, 3);
         }

@@ -345,6 +345,7 @@ public final class AiScreen extends Screen {
     private void buildIntelligence() {
         header("Tactics");
         toggle("Bow harassment", "Shoot far targets", "Uses a bow or crossbow (with arrows) on targets 12 to 40 blocks away that are in sight and no other enemies are close. It switches back to melee when they close in.", () -> c().rangedHarass, v -> c().rangedHarass = v);
+        toggle("Fishing rod pull", "Yank them into range", "Casts a fishing rod at a target 4 to 7 blocks away and reels it in after a few ticks to pull them close. Needs a fishing rod in the inventory.", () -> c().useRod, v -> c().useRod = v);
         toggle("S-tap", "Reset knockback", "After every third hit the AI briefly steps back (instead of the usual sprint reset) to reset knockback and keep its spacing.", () -> c().sTap, v -> c().sTap = v);
         toggle("Dodge projectiles", "Sidestep arrows", "Detects arrows and tridents flying at you and strafes out of their path for a few ticks.", () -> c().dodgeProjectiles, v -> c().dodgeProjectiles = v);
         toggle("Cobweb trap", "Web their feet", "Places a cobweb at the target's feet from 3 to 5 blocks away, then fights them while they are slowed. Needs cobwebs in the inventory.", () -> c().useCobwebs, v -> c().useCobwebs = v);
