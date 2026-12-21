@@ -382,7 +382,7 @@ public final class AiController {
         }
         if (sit == null || target == null) { applyDodgeKeys(); return; }
         double hd = Math.hypot(target.getX() - p.getX(), target.getZ() - p.getZ());
-        if (tick >= dodgeUntil && sit.tWeapon.equals("mace") && !target.isOnGround() && target.getVelocity().y < -0.15
+        if (tick >= dodgeUntil && sit.tWeapon.equals("mace") && !target.isOnGround() && motion.velocity().y < -0.15
                 && target.getY() - p.getY() > 2 && hd < 7) {
             dodgeUntil = tick + 14;
             dodgeDir = Math.random() < 0.5 ? -1 : 1;
@@ -394,7 +394,7 @@ public final class AiController {
         if (tick < dodgeUntil) {
             Controls.forward = false; Controls.back = false;
             Controls.left = dodgeDir < 0; Controls.right = dodgeDir > 0;
-            Controls.sprint = true;
+            Controls.sprint = !mc.player.isUsingItem();
         }
     }
 

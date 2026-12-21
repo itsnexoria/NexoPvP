@@ -82,7 +82,9 @@ public final class LlmClient {
             }
             throw new IOException("No text block in response");
         }
-        return root.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message").get("content").getAsString();
+        JsonElement content = root.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message").get("content");
+        if (content == null || content.isJsonNull()) throw new IOException("Empty reply (model returned no text; try a bigger token budget or another model)");
+        return content.getAsString();
     }
 
     private static JsonObject msg(String role, String content) {
@@ -97,8 +99,9 @@ public final class LlmClient {
         String scheme = u.getScheme() == null ? "" : u.getScheme();
         if (scheme.equals("https")) return;
         String h = u.getHost() == null ? "" : u.getHost();
-        boolean local = h.equals("localhost") || h.equals("::1") || h.startsWith("127.") || h.startsWith("10.") || h.startsWith("192.168.")
-                || h.matches("172\\.(1[6-9]|2\\d|3[01])\\..*");
+        boolean ipv4 = h.matches("\\d{1,3}(\\.\\d{1,3}){3}"); // a literal address: "10.evil.com" must not count as LAN
+        boolean local = h.equals("localhost") || h.equals("[::1]") || h.equals("::1")
+                || (ipv4 && (h.startsWith("127.") || h.startsWith("10.") || h.startsWith("192.168.") || h.matches("172\\.(1[6-9]|2\\d|3[01])\\..*")));
         if (!(scheme.equals("http") && local)) throw new IllegalStateException("Refusing non-HTTPS endpoint for a remote host");
     }
 

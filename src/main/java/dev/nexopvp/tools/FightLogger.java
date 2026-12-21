@@ -25,6 +25,13 @@ public final class FightLogger {
             Files.createDirectories(dir);
             Path f = dir.resolve("fights.csv");
             StringBuilder sb = new StringBuilder();
+            if (Files.exists(f)) { // older logs lack the timeShare column: fix the header so columns line up
+                String all = Files.readString(f);
+                int nl = all.indexOf('\n');
+                if (nl > 0 && !all.substring(0, nl).contains("timeShare")) {
+                    Files.writeString(f, all.substring(0, nl).trim() + ",timeShare" + all.substring(nl));
+                }
+            }
             if (!Files.exists(f)) sb.append("time,opponent,outcome,style,seconds,dealt,taken,minHpPct,heals,pearls,attacks,practice,reward,mistakes,timeShare\n");
             sb.append(Instant.now()).append(',').append(csv(e.opponent)).append(',').append(e.outcome).append(',')
               .append(e.dominantStyle).append(',').append(e.ticks / 20).append(',')

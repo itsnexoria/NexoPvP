@@ -22,6 +22,7 @@ import java.util.function.Predicate;
  * Without wind charges it still hops and swings opportunistically while falling.
  */
 public final class MaceStrategy extends MeleeStrategy {
+    private final dev.nexopvp.movement.LungeChain lunge = new dev.nexopvp.movement.LungeChain();
     private int phase, timer, lastWind = -100, landedTicks, lastPearl = -200, comboUntil;
     private net.minecraft.util.math.Vec3d lastPos;
 
@@ -57,6 +58,8 @@ public final class MaceStrategy extends MeleeStrategy {
         if (grounded) { landedTicks++; if (phase == 2 && landedTicks > 3) phase = 0; if (phase == 1 && landedTicks > 6) phase = 0; }
         else landedTicks = 0;
 
+        if (phase == 2 && lunge.tick(c, hasWind)) return;
+
         // Phase 1 -> 2: mid-jump, throw a wind charge straight down.
         if (phase == 1 && !grounded && --timer <= 0) {
             int w = Inv.bring(c.mc, MaceStrategy::windCharge, s -> 0);
@@ -77,7 +80,7 @@ public final class MaceStrategy extends MeleeStrategy {
             // not where it stands now: a moving target is otherwise missed every time.
             double h = Math.max(0, p.getY() - c.target.getY());
             double ticks = Math.min(22, Math.sqrt(2 * h / 0.08) + 2);
-            var lead = c.target.getEntityPos().add(c.target.getVelocity().x * ticks, 0, c.target.getVelocity().z * ticks).add(0, 1.0, 0);
+            var lead = c.target.getEntityPos().add(c.motion.velocity().x * ticks, 0, c.motion.velocity().z * ticks).add(0, 1.0, 0);
             Aim.toward(p, lead, 90f);
         } else {
             Aim.toward(p, c.aimPoint(), (float) c.cfg.aimSpeed);

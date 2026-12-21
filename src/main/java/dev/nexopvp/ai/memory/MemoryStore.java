@@ -70,7 +70,15 @@ public final class MemoryStore {
     public static OpponentProfile profile(String name) {
         String key = name.toLowerCase(Locale.ROOT);
         if (ConfigManager.get().opponentMemory) {
-            return data.profiles.computeIfAbsent(key, k -> new OpponentProfile(name));
+            OpponentProfile hit = data.profiles.get(key);
+            if (hit != null) return hit;
+            if (data.profiles.size() >= 250) { // cap growth: drop the least-met opponent
+                data.profiles.values().stream().min(java.util.Comparator.comparingInt(o -> o.encounters))
+                        .ifPresent(o -> data.profiles.values().remove(o));
+            }
+            OpponentProfile np = new OpponentProfile(name);
+            data.profiles.put(key, np);
+            return np;
         }
         return session.computeIfAbsent(key, k -> new OpponentProfile(name));
     }

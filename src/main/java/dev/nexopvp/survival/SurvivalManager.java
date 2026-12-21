@@ -282,7 +282,7 @@ public final class SurvivalManager {
     private boolean throwPearl(AiController ai, ClientPlayerEntity p, PlayerEntity t, boolean escape) {
         if (ai.mc.world == null) return false;
         // A pearl flies for 1-2 seconds: aim where a chased target will be, not where it was.
-        Vec3d aimAt = escape ? t.getEntityPos() : t.getEntityPos().add(t.getVelocity().multiply(18));
+        Vec3d aimAt = escape ? t.getEntityPos() : t.getEntityPos().add(ai.motion.velocity().multiply(18));
         PearlPlanner.Plan plan = PearlPlanner.plan(p, ai.mc.world, aimAt, escape);
         if (plan == null) return false; // no landing spot we trust: do not throw blind
         int slot = Inv.bring(ai.mc, st -> Inv.is(st, "ender_pearl"), st -> 0);
@@ -327,7 +327,8 @@ public final class SurvivalManager {
         double gh = groundDist(ai.mc.world, p, water);
         if (water[0] || gh > 40) return false;
         double dmg = Math.max(0, p.fallDistance + gh - 3) * Inv.fallFactor(p);
-        if (dmg < 4 && dmg < p.getHealth() - 2) return false; // survivable: not worth the bucket
+        boolean diving = ai.target != null && ai.combat.active == dev.nexopvp.combat.CombatStyle.MACE;
+        if (diving ? dmg < p.getHealth() - 3 : (dmg < 4 && dmg < p.getHealth() - 2)) return false; // survivable: water would also waste a mace smash
         boolean bucket = Inv.has(p, st -> Inv.is(st, "water_bucket"));
         boolean wind = Inv.has(p, st -> Inv.is(st, "wind_charge"));
         double trigger = 2.0 + Math.abs(vy) * 1.5;
@@ -419,6 +420,7 @@ public final class SurvivalManager {
         String[] suffix = {"_helmet", "_chestplate", "_leggings", "_boots"};
         for (int i = 0; i < 4; i++) {
             ItemStack worn = p.getEquippedStack(slots[i]);
+            if (i == 1 && Inv.is(worn, "elytra")) continue; // elytra is worn on purpose
             final String suf = suffix[i];
             int bestIdx = -1;
             double bestScore = armorScore(worn) + 60; // must beat what we wear by a clear margin

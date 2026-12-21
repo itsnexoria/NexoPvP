@@ -83,6 +83,7 @@ public final class MovementController {
                 fwd = hd > r;
                 back = hd < r - 1.0 && !aggressive;
                 sprint = hd > r + 1.0;
+                if (cfg.bunnyHop && hd > 5 && sprint && p.isOnGround() && !kiting) jump = true; // sprint-jumping closes a gap faster than running
             }
             case HOLD_RANGE -> {
                 fwd = hd > range + 0.5;
@@ -117,7 +118,7 @@ public final class MovementController {
 
         // Strafing: randomised period shaped by intensity; flips early if the opponent mirrors us.
         boolean left = false, right = false;
-        boolean canStrafe = cfg.strafe && !nst && !pathing && in != Intent.RETREAT && in != Intent.PURSUE && hd < 8 && hd > 0.8;
+        boolean canStrafe = cfg.strafe && !nst && !pathing && in != Intent.RETREAT && in != Intent.PURSUE && hd < 4.5 && hd > 0.8;
         if (canStrafe) {
             strafeTimer--;
             if (strafeTimer <= 0) {

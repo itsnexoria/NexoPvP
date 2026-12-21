@@ -72,6 +72,7 @@ public final class AiConfig {
     // Movement / survival extras
     public boolean recordReplays = true;         // record fights for the replay viewer
     public boolean autoTune = false;             // slowly tune a few settings from fight results
+    public boolean lungeChain = true;            // wind charge + Lunge spear air movement before a mace smash
     public boolean halfSwing = true;             // swing at 86% cooldown: crits and sprint knockback still work, faster tempo
     public boolean jumpReset = true;             // jump as a hit lands to cut horizontal knockback
     public boolean spacing = true;               // step out of reach while their swing is coming and we are not ready

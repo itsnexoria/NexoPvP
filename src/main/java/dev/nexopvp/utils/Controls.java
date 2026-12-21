@@ -10,9 +10,9 @@ import net.minecraft.client.option.KeyBinding;
 public final class Controls {
     private Controls() {}
 
-    public static boolean forward, back, left, right, jump, sprint, sneak, use;
+    public static boolean forward, back, left, right, jump, sprint, sneak, use, attackOnce;
 
-    public static void reset() { forward = back = left = right = jump = sprint = sneak = use = false; }
+    public static void reset() { forward = back = left = right = jump = sprint = sneak = use = attackOnce = false; }
 
     public static void apply(GameOptions o) {
         o.forwardKey.setPressed(forward);
@@ -23,6 +23,12 @@ public final class Controls {
         o.sprintKey.setPressed(sprint);
         o.sneakKey.setPressed(sneak);
         o.useKey.setPressed(use);
+        if (attackOnce) { // a real click: the game processes it (a jab with the held item) at the start of the next tick
+            KeyBinding.onKeyPressed(net.minecraft.client.util.InputUtil.fromTranslationKey(o.attackKey.getBoundKeyTranslationKey()));
+            o.attackKey.setPressed(true);
+        } else {
+            o.attackKey.setPressed(false);
+        }
     }
 
     /** Hand control back to the human: clear everything and unpress all physical bindings. */

@@ -31,6 +31,14 @@ public final class Inv {
     public static boolean sword(ItemStack s) { return id(s).endsWith("_sword"); }
     public static boolean axe(ItemStack s) { return id(s).endsWith("_axe"); }
     public static boolean spear(ItemStack s) { return id(s).endsWith("_spear"); }
+    /** Level of an enchantment (matched by the end of its id, e.g. "lunge") on a stack; 0 if absent. */
+    public static int enchantLevel(ItemStack s, String idSuffix) {
+        if (s.isEmpty()) return 0;
+        var ench = s.getEnchantments();
+        for (var e : ench.getEnchantments()) if (e.getIdAsString().endsWith(idSuffix)) return ench.getLevel(e);
+        return 0;
+    }
+
     /** Feather Falling level on the worn boots (0 if none). Each level cuts fall damage by about 12%. */
     public static int featherFalling(net.minecraft.entity.player.PlayerEntity p) {
         var boots = p.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET);
