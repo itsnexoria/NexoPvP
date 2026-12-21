@@ -88,6 +88,7 @@ public final class EncounterTracker {
         lastTHp = target.getHealth() + target.getAbsorptionAmount();
         lostContact = 0;
         traj.clear();
+        dev.nexopvp.tools.Replay.discard();
         lastRecStyle = "";
         lastRecTick = -1000;
     }

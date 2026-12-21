@@ -20,8 +20,8 @@ public final class AxeStrategy extends MeleeStrategy {
     @Override
     public double suitability(Situation s, OpponentProfile p) {
         double v = 0.40;
-        if (s.tBlocking || s.tHasShield) v += 0.35;
-        if (s.tShieldDown) v -= 0.35;                          // already disabled: the axe lost its edge
+        if (s.tBlocking || s.tHasShield) v += dev.nexopvp.config.ConfigManager.get().attributeSwap ? 0.12 : 0.35;
+        if (s.tShieldDown) v -= 0.7;                          // already disabled: the axe lost its edge
         v += s.pBlock * 0.2;                                   // they are about to raise their guard
         if (p != null) v += p.blockRate * 0.3;
         if (s.tHpFrac < 0.4) v += 0.1;                // a heavy hit can finish

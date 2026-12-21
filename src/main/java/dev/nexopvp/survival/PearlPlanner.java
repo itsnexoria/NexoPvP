@@ -40,7 +40,13 @@ public final class PearlPlanner {
                 Vec3d land = new Vec3d(l.x(), l.y(), l.z());
                 if (!safe(w, land)) continue;
                 double d = Math.hypot(land.x - threat.x, land.z - threat.z);
-                double score = escape ? Math.min(d, 40) : (d < 3 ? -50 + d : -Math.abs(d - 3.5));
+                double score = escape ? Math.min(d, 30) : (d < 3 ? -50 + d : -Math.abs(d - 3.5));
+                if (escape) {
+                    // Out of their line of sight is worth a lot: they cannot chase or shoot what they cannot see.
+                    var los = w.raycast(new RaycastContext(land.add(0, 1.6, 0), threat.add(0, 1.6, 0),
+                            RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, p));
+                    if (los.getType() != HitResult.Type.MISS) score += 8;
+                }
                 if (score > bestScore) { bestScore = score; best = new Plan(yaw, pitch, land); }
             }
         }

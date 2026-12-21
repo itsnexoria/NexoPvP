@@ -18,6 +18,8 @@ public final class MemoryStore {
         public List<Encounter> history = new ArrayList<>();
         public int total, wins, losses;
         public int practiceTotal, practiceWins, practiceLosses;
+        /** Online settings tuner state (null until auto-tune is first used). */
+        public dev.nexopvp.ai.learning.ParamTuner.State tuner;
         /** Linear-Q weights per combat style (reinforcement learning). */
         public Map<String, double[]> rl = new HashMap<>();
         /** Weak warm-start priors from the self-play simulator, keyed "ARCHETYPE:STYLE". */

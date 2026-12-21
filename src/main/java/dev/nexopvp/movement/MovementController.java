@@ -271,7 +271,7 @@ public final class MovementController {
         if (w.getFluidState(pos).isIn(FluidTags.LAVA)) return true;
         BlockState st = w.getBlockState(pos);
         Block b = st.getBlock();
-        return b == Blocks.FIRE || b == Blocks.SOUL_FIRE || b == Blocks.CACTUS || b == Blocks.MAGMA_BLOCK
+        return b == Blocks.COBWEB || b == Blocks.FIRE || b == Blocks.SOUL_FIRE || b == Blocks.CACTUS || b == Blocks.MAGMA_BLOCK
                 || b == Blocks.CAMPFIRE || b == Blocks.SOUL_CAMPFIRE || b == Blocks.SWEET_BERRY_BUSH || b == Blocks.WITHER_ROSE;
     }
 }

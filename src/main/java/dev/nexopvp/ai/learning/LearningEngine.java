@@ -114,15 +114,15 @@ public final class LearningEngine {
         }
         if (e.heals > 0 && e.hitsWhileHealing >= 3) {
             e.mistakes.add("Healed while being hit (" + e.hitsWhileHealing + " hits)");
-            p.retreatBias = Math.min(20, p.retreatBias + 4); // retreat earlier so healing happens at range
+            p.retreatBias = Math.min(10, p.retreatBias + 3); // retreat earlier so healing happens at range
         }
         if (lost && e.taken > 2.0 * Math.max(1, e.dealt)) {
             e.mistakes.add("Out-traded: took " + (int) e.taken + " vs dealt " + (int) e.dealt);
-            p.aggressionBias = Math.max(-25, p.aggressionBias - 10);
+            p.aggressionBias = Math.max(-10, p.aggressionBias - 3); // losing is not a reason to stop attacking
         }
         if (lost && e.attacks < e.ticks / 40) {
             e.mistakes.add("Too passive: few attacks landed attempts");
-            p.aggressionBias = Math.min(25, p.aggressionBias + 6);
+            p.aggressionBias = Math.min(25, p.aggressionBias + 8);
         }
         if (won && e.taken < 0.3 * Math.max(1, e.dealt)) {
             p.aggressionBias = Math.min(25, p.aggressionBias + 4); // dominated: press harder

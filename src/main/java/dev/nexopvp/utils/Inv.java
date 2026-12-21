@@ -31,6 +31,18 @@ public final class Inv {
     public static boolean sword(ItemStack s) { return id(s).endsWith("_sword"); }
     public static boolean axe(ItemStack s) { return id(s).endsWith("_axe"); }
     public static boolean spear(ItemStack s) { return id(s).endsWith("_spear"); }
+    /** Feather Falling level on the worn boots (0 if none). Each level cuts fall damage by about 12%. */
+    public static int featherFalling(net.minecraft.entity.player.PlayerEntity p) {
+        var boots = p.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET);
+        if (boots.isEmpty()) return 0;
+        var ench = boots.getEnchantments();
+        for (var e : ench.getEnchantments()) if (e.getIdAsString().endsWith("feather_falling")) return ench.getLevel(e);
+        return 0;
+    }
+
+    /** Multiplier on fall damage from the worn boots. */
+    public static double fallFactor(net.minecraft.entity.player.PlayerEntity p) { return 1.0 - Math.min(0.8, 0.12 * featherFalling(p)); }
+
     public static boolean bowItem(ItemStack s) { return is(s, "bow") || is(s, "crossbow"); }
     public static boolean mace(ItemStack s) { return is(s, "mace"); }
     public static boolean meleeWeapon(ItemStack s) { return sword(s) || axe(s) || mace(s) || spear(s); }

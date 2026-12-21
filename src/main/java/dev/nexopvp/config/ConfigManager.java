@@ -20,11 +20,11 @@ public final class ConfigManager {
     public static final List<String> MOVEMENT = Arrays.asList("ADAPTIVE", "AGGRESSIVE", "KITING");
     public static final List<String> HEAL_PRIO = Arrays.asList("GAPPLE_FIRST", "POTION_FIRST", "EGAPPLE_FIRST");
     public static final List<String> CORNERS = Arrays.asList("TOP_LEFT", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT");
-    public static final List<String> PROVIDERS = Arrays.asList("ANTHROPIC", "OPENAI", "CUSTOM");
+    public static final List<String> PROVIDERS = Arrays.asList("ANTHROPIC", "OPENAI", "GROQ", "GEMINI", "CUSTOM");
     public static final List<String> ACCENTS = Arrays.asList("TEAL", "BLUE", "PURPLE", "ORANGE", "RED", "GREEN");
 
     public static String defaultModel(String provider) {
-        return switch (provider) { case "OPENAI" -> "gpt-4o-mini"; case "CUSTOM" -> "llama3.1"; default -> "claude-haiku-5-5"; };
+        return switch (provider) { case "OPENAI" -> "gpt-4o-mini"; case "GROQ" -> "llama-3.3-70b-versatile"; case "GEMINI" -> "gemini-3.8-flash"; case "CUSTOM" -> "llama3.1"; default -> "claude-haiku-5-5"; };
     }
 
     private ConfigManager() {}
@@ -134,6 +134,7 @@ public final class ConfigManager {
         if (!ACCENTS.contains(cfg.uiAccent)) cfg.uiAccent = "TEAL";
         if (!PROVIDERS.contains(cfg.llmProvider)) cfg.llmProvider = "ANTHROPIC";
         if (cfg.llmModel == null || cfg.llmModel.isBlank()) cfg.llmModel = defaultModel(cfg.llmProvider);
+        if (cfg.llmProvider.equals("GEMINI") && cfg.llmModel.equals("gemini-2.5-flash")) cfg.llmModel = defaultModel("GEMINI"); // old default
         if (cfg.llmBaseUrl == null) cfg.llmBaseUrl = "";
         cfg.llmIntervalSec = clamp(cfg.llmIntervalSec, 4, 60);
         cfg.llmMaxCallsPerHour = clamp(cfg.llmMaxCallsPerHour, 5, 1000);

@@ -76,7 +76,8 @@ public final class DecisionEngine {
         CombatStyle result = best;
         Double curScore = lastScores.get(cur);
         if (cfg.strategySwitching) {
-            if (curScore != null && best != cur && (cm.dwell < 30 || bestScore < curScore + 0.06)) {
+            boolean leaveAxe = cur == CombatStyle.AXE && s.tShieldDown;
+            if (curScore != null && best != cur && !leaveAxe && (cm.dwell < 30 || bestScore < curScore + 0.06)) {
                 lastReason = "holding " + cur + " (switch margin not met)";
                 result = cur;
             }

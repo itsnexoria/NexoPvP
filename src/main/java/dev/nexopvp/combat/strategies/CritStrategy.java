@@ -22,7 +22,7 @@ public final class CritStrategy extends MeleeStrategy {
     @Override public boolean available(MinecraftClient mc) { return mc.player != null && Inv.has(mc.player, Inv::swordOrAxe); }
     @Override public double offensiveness() { return 0.4; }
     @Override protected Predicate<ItemStack> weapon() { return Inv::swordOrAxe; }
-    @Override protected double threshold() { return 0.9; }
+    @Override protected double threshold() { return dev.nexopvp.config.ConfigManager.get().halfSwing ? 0.86 : 0.9; }
     @Override protected double reach() { return 3.0; }
 
     @Override

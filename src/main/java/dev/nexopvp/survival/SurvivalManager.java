@@ -38,7 +38,40 @@ import java.util.function.Predicate;
  */
 public final class SurvivalManager {
     private int healCd, pearlCd, upkeepCd, usingTicks, fireCd, armorCd, buffCd, potionCd, clutchCd;
-    private boolean pickupWater;
+    private int pickupTimer, waterWanted;
+
+    /** Remember to get the water back: stop once we hold as many water buckets as before we placed it. */
+    public void startPickup(ClientPlayerEntity p) {
+        if (pickupTimer == 0) waterWanted = Inv.count(p, st -> Inv.is(st, "water_bucket"));
+        pickupTimer = 200;
+    }
+
+    /** Scoop the nearest placed water source back into the bucket, as soon as it is safe to stand there. */
+    private boolean pickupTick(AiController ai, ClientPlayerEntity p, Situation s) {
+        if (pickupTimer <= 0) return false;
+        pickupTimer--;
+        if (Inv.count(p, st -> Inv.is(st, "water_bucket")) >= waterWanted && Inv.count(p, st -> Inv.is(st, "water_bucket")) > 0 && pickupTimer < 190) { pickupTimer = 0; return false; }
+        if (p.isOnFire() || (!p.isOnGround() && !p.isTouchingWater()) || (s != null && s.dist < 3.5)) return false;
+        var w = ai.mc.world;
+        if (w == null) return false;
+        BlockPos best = null;
+        double bd = 1e9;
+        BlockPos o = p.getBlockPos();
+        for (int x = -3; x <= 3; x++) for (int y = -2; y <= 2; y++) for (int z = -3; z <= 3; z++) {
+            BlockPos q = o.add(x, y, z);
+            var fs = w.getFluidState(q);
+            if (fs.isEmpty() || !fs.isStill() || !fs.isIn(FluidTags.WATER)) continue;
+            double d = p.getEntityPos().squaredDistanceTo(Vec3d.ofCenter(q));
+            if (d < bd) { bd = d; best = q; }
+        }
+        if (best == null) { if (pickupTimer < 170) pickupTimer = 0; return false; } // flowed away or never placed
+        int b = Inv.bring(ai.mc, st -> Inv.is(st, "bucket"), st -> 0);
+        if (b < 0) { pickupTimer = 0; return false; }
+        Inv.select(p, b);
+        Aim.toward(p, Vec3d.ofCenter(best), 180f);
+        ai.mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
+        return true;
+    }
     private String using = "";
 
     public boolean isBusy() { return !using.isEmpty(); }
@@ -49,7 +82,40 @@ public final class SurvivalManager {
 
     /** Could we start healing right now without being punished for it? */
     public boolean canHealSafely(Situation s) {
-        return s != null && s.healItems > 0 && (s.dist > 5.0 || hasInstant());
+        return s != null && s.healItems > 0 && (s.dist > 5.0 || hasInstant() || budgetOk());
+    }
+
+    // ---- damage budget: how hard are we being hit RIGHT NOW? ----
+    private final java.util.ArrayDeque<double[]> dmgLog = new java.util.ArrayDeque<>(); // {tick, amount}
+    private int clock;
+    private float lastHp = -1;
+
+    private void trackDamage(ClientPlayerEntity p) {
+        clock++;
+        float hp = p.getHealth();
+        if (lastHp >= 0 && hp < lastHp - 0.01f) dmgLog.addLast(new double[]{clock, lastHp - hp});
+        lastHp = hp;
+        while (!dmgLog.isEmpty() && clock - dmgLog.peekFirst()[0] > 80) dmgLog.removeFirst();
+    }
+
+    /** Damage per second over the last ~3 seconds. */
+    private double recentDps() {
+        double sum = 0;
+        for (double[] d : dmgLog) if (clock - d[0] <= 60) sum += d[1];
+        return sum / 3.0;
+    }
+
+    private boolean recentlyHit(int ticks) { return !dmgLog.isEmpty() && clock - dmgLog.peekLast()[0] <= ticks; }
+
+    /**
+     * Eating takes ~1.6 s with no way to fight back. If the damage we have been taking, extended over that window with
+     * a safety margin, still leaves us comfortably alive, eating is fine even in melee range.
+     */
+    public boolean budgetOk() {
+        var p = MinecraftClient.getInstance().player;
+        if (p == null) return false;
+        double expected = recentDps() * 1.8 * 1.25;
+        return p.getHealth() + p.getAbsorptionAmount() - expected >= 6 && !recentlyHit(10);
     }
 
     private boolean hasInstant() {
@@ -65,6 +131,7 @@ public final class SurvivalManager {
         MinecraftClient mc = ai.mc;
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.interactionManager == null) return false;
+        trackDamage(p);
         if (healCd > 0) healCd--;
         if (pearlCd > 0) pearlCd--;
         if (upkeepCd > 0) upkeepCd--;
@@ -108,7 +175,11 @@ public final class SurvivalManager {
             double threshold = cfg.healBelowPercent / 100.0 + (prof != null ? prof.healBonus / 100.0 : 0)
                     + (ai.llm.advice() != null ? ai.llm.advice().heal / 100.0 : 0);
 
-            if (cfg.autoHeal && frac < threshold && healCd == 0) {
+            double theirFrac = (t.getHealth() + t.getAbsorptionAmount()) / t.getMaxHealth();
+            // Finish them instead of eating when they are nearly dead, or when we are clearly winning the damage race.
+            boolean closeToKill = s.dist < 4 && ((t.getHealth() + t.getAbsorptionAmount() <= 5 && frac > 0.35)
+                    || (frac > 0.25 && theirFrac + 0.12 < frac));
+            if (cfg.autoHeal && frac < threshold && healCd == 0 && !closeToKill) {
                 boolean urgent = frac < 0.35;
                 boolean instant = Inv.has(p, Inv::healPotion);
                 // Slow healing (apples) only when out of melee range; instant potions any time.
@@ -116,14 +187,17 @@ public final class SurvivalManager {
                     if (throwHealPotion(ai, p)) return true;
                 }
                 // Never start a 1.6s apple while they are sprinting at us (closing is blocks/tick; sprint ~0.28).
-                if ((s.dist > 5.0 && (s.closing < 0.2 || s.dist > 9)) || (urgent && s.dist > 3.5 && s.closing < 0.05)) {
+                boolean oldRule = (s.dist > 5.0 && (s.closing < 0.2 || s.dist > 9)) || (urgent && s.dist > 3.5 && s.closing < 0.05);
+                boolean budgetRule = s.dist > 4.0 && budgetOk() && !recentlyHit(30); // low recent damage: the apple will not get us killed
+                if (oldRule || budgetRule) {
                     if (startEating(ai, p, cfg, frac, urgent)) return true;
                 }
             }
 
             if (cfg.autoPearl && pearlCd == 0 && Inv.has(p, st -> Inv.is(st, "ender_pearl"))) {
                 // Escape: low HP, enemy close, nothing instant to heal with.
-                if (frac < 0.30 && s.dist < 7 && !Inv.has(p, Inv::healPotion) && pearlSafe(p)) {
+                boolean trapped = ai.move.cornered && frac < 0.5 && s.dist < 5;   // cornered and losing: get out
+                if (((frac < 0.38 && s.dist < 7 && !Inv.has(p, Inv::healPotion)) || trapped || (s.others >= 2 && frac < 0.45 && s.dist < 8)) && pearlSafe(p)) {
                     if (throwPearlAway(ai, p, t)) return true;
                 }
                 // Chase: healthy and the target is running far away.
@@ -133,6 +207,7 @@ public final class SurvivalManager {
             }
         }
 
+        if (pickupTick(ai, p, s)) return true;
         if (cfg.potionLogic && potionTick(ai, p, t, s, cfg)) return true;
 
         // 4. Upkeep (rate-limited).
@@ -142,21 +217,11 @@ public final class SurvivalManager {
                 Inv.select(p, w); p.setPitch(90f);
                 mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
                 fireCd = 100;
-                pickupWater = true;
+                startPickup(p);
                 return true;
             }
         }
         boolean calm = t == null || s == null || s.dist > 9;
-        // Pick the water back up once the fire is out and nobody is close.
-        if (pickupWater && calm && !p.isOnFire()) {
-            pickupWater = false;
-            int b = Inv.bring(mc, st -> Inv.is(st, "bucket"), st -> 0);
-            if (b >= 0) {
-                Inv.select(p, b); p.setPitch(90f);
-                mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
-                return true;
-            }
-        }
         if (armorCd > 0) armorCd--;
         if (armorCd == 0 && cfg.autoArmor && calm) { armorCd = 20; if (upgradeArmor(mc, p)) return false; }
         boolean safe = (t == null || s == null || s.dist > 12) && (s == null || s.nearestOther > 7);
@@ -216,7 +281,9 @@ public final class SurvivalManager {
 
     private boolean throwPearl(AiController ai, ClientPlayerEntity p, PlayerEntity t, boolean escape) {
         if (ai.mc.world == null) return false;
-        PearlPlanner.Plan plan = PearlPlanner.plan(p, ai.mc.world, t.getEntityPos(), escape);
+        // A pearl flies for 1-2 seconds: aim where a chased target will be, not where it was.
+        Vec3d aimAt = escape ? t.getEntityPos() : t.getEntityPos().add(t.getVelocity().multiply(18));
+        PearlPlanner.Plan plan = PearlPlanner.plan(p, ai.mc.world, aimAt, escape);
         if (plan == null) return false; // no landing spot we trust: do not throw blind
         int slot = Inv.bring(ai.mc, st -> Inv.is(st, "ender_pearl"), st -> 0);
         if (slot < 0) return false;
@@ -226,6 +293,12 @@ public final class SurvivalManager {
         pearlCd = escape ? 160 : 200; if (escape) healCd = 10;
         ai.tracker.notePearl();
         return true;
+    }
+
+    /** Used by the mace combo: pearl straight at the target if it is safe to teleport. */
+    public boolean pearlIn(AiController ai, ClientPlayerEntity p, PlayerEntity t) {
+        if (pearlCd > 0 || !pearlSafe(p) || !Inv.has(p, st -> Inv.is(st, "ender_pearl"))) return false;
+        return throwPearl(ai, p, t, false);
     }
 
     private boolean throwPearlAway(AiController ai, ClientPlayerEntity p, PlayerEntity t) { return throwPearl(ai, p, t, true); }
@@ -253,7 +326,7 @@ public final class SurvivalManager {
         boolean[] water = {false};
         double gh = groundDist(ai.mc.world, p, water);
         if (water[0] || gh > 40) return false;
-        double dmg = Math.max(0, p.fallDistance + gh - 3);
+        double dmg = Math.max(0, p.fallDistance + gh - 3) * Inv.fallFactor(p);
         if (dmg < 4 && dmg < p.getHealth() - 2) return false; // survivable: not worth the bucket
         boolean bucket = Inv.has(p, st -> Inv.is(st, "water_bucket"));
         boolean wind = Inv.has(p, st -> Inv.is(st, "wind_charge"));
@@ -266,7 +339,7 @@ public final class SurvivalManager {
             p.setPitch(90f);
             if (gh <= trigger && clutchCd == 0) {
                 ai.mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
-                clutchCd = 6; pickupWater = true;
+                clutchCd = 6; startPickup(p);
             }
             return true;
         }
@@ -287,19 +360,27 @@ public final class SurvivalManager {
     private static boolean drinkable(ItemStack st) { return Inv.id(st).equals("potion"); }
 
     private boolean potionTick(AiController ai, ClientPlayerEntity p, PlayerEntity t, Situation s, AiConfig cfg) {
-        boolean calm = t == null || s == null || s.dist > 9;
-        if (calm && buffCd == 0 && healCd == 0 && !p.isUsingItem()) {
-            buffCd = 40;
+        boolean far = t == null || s == null || s.dist > 4.6;   // splash radius is 4: keep the enemy outside it
+        if (far && buffCd == 0 && !p.isUsingItem()) {
+            buffCd = 30;
             List<RegistryEntry<StatusEffect>> want = new ArrayList<>(List.of(StatusEffects.STRENGTH, StatusEffects.SPEED, StatusEffects.RESISTANCE));
             if (p.getHealth() < p.getMaxHealth() * 0.8) want.add(StatusEffects.REGENERATION);
             if (p.isOnFire()) want.add(StatusEffects.FIRE_RESISTANCE);
             for (RegistryEntry<StatusEffect> e : want) {
                 if (p.hasStatusEffect(e)) continue;
-                int slot = Inv.bring(ai.mc, st -> drinkable(st) && Inv.potionHas(st, e), st -> 0);
-                if (slot < 0) continue;
-                Inv.select(p, slot);
-                beginUse("buff");
-                return true;
+                // Splash potions work instantly at our own feet: preferred, it is how people buff in a duel.
+                int sp = Inv.bring(ai.mc, st -> Inv.id(st).equals("splash_potion") && Inv.potionHas(st, e), st -> 0);
+                if (sp >= 0) {
+                    Inv.select(p, sp);
+                    p.setPitch(90f);
+                    ai.mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
+                    buffCd = 12;
+                    return true;
+                }
+                if (t == null || s == null || s.dist > 8) {
+                    int slot = Inv.bring(ai.mc, st -> drinkable(st) && Inv.potionHas(st, e), st -> 0);
+                    if (slot >= 0) { Inv.select(p, slot); beginUse("buff"); return true; }
+                }
             }
         }
         if (cfg.offensivePotions && t != null && s != null && potionCd == 0 && s.dist > 3.5 && s.dist < 9 && s.myHpFrac > 0.35) {

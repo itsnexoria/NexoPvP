@@ -262,6 +262,7 @@ public final class AiScreen extends Screen {
         toggle("Elytra and fireworks", "Fly to far or fleeing targets",
                 "Only works if an elytra is already worn and fireworks are in the inventory. Chases targets over 18 blocks away and flees by air when retreating. It lands and fights on foot within about 10 blocks.",
                 () -> c().useElytra, v -> c().useElytra = v);
+        toggle("Elytra mace dive", "Climb, swap, smash", "While gliding toward a target, climbs with fireworks, swaps the elytra for a chestplate mid-air (which ends the glide) and dives onto them with the mace. Needs a worn elytra, 2+ fireworks, a mace and a chestplate in the inventory.", () -> c().elytraMace, v -> c().elytraMace = v);
         toggle("Water-bucket clutch", "Cancel deadly falls",
                 "When falling fast onto a dangerous drop, places water just before landing and picks it up afterwards. Falls back to a wind charge if there is no bucket and the fall is lethal.",
                 () -> c().waterClutch, v -> c().waterClutch = v);
@@ -348,8 +349,19 @@ public final class AiScreen extends Screen {
         toggle("Fishing rod pull", "Yank them into range", "Casts a fishing rod at a target 4 to 7 blocks away and reels it in after a few ticks to pull them close. Needs a fishing rod in the inventory.", () -> c().useRod, v -> c().useRod = v);
         toggle("S-tap", "Reset knockback", "After every third hit the AI briefly steps back (instead of the usual sprint reset) to reset knockback and keep its spacing.", () -> c().sTap, v -> c().sTap = v);
         toggle("Dodge projectiles", "Sidestep arrows", "Detects arrows and tridents flying at you and strafes out of their path for a few ticks.", () -> c().dodgeProjectiles, v -> c().dodgeProjectiles = v);
+        toggle("Half-swing", "Swing at 86% cooldown", "Sword and crit styles swing as soon as the cooldown passes about 86%. Critical hits and sprint knockback still work from 84.8%, and the faster tempo means more hits land before the opponent's next swing.", () -> c().halfSwing, v -> c().halfSwing = v);
+        toggle("Jump reset", "Jump when hit", "Jumps the moment a hit lands, which cuts the horizontal knockback taken so the AI stays in range and keeps the trade even.", () -> c().jumpReset, v -> c().jumpReset = v);
+        toggle("Hit-dodging spacing", "Step out of their reach", "While the attack cooldown is still charging and the opponent is about to swing, the AI backs just outside their reach so the hit misses, then closes in again when it can strike.", () -> c().spacing, v -> c().spacing = v);
+        toggle("Crit timing", "Hit on the way down", "Sword, axe and spear jump as their cooldown nears full and swing while falling for a critical hit (+50% damage). It never waits more than half a second.", () -> c().critTiming, v -> c().critTiming = v);
+        toggle("Pearl + wind mace", "Pearl in, launch, smash", "With a mace, wind charges and a pearl, throws the pearl at the target and, the moment it teleports you in, jumps and fires a wind charge down for a mace smash.", () -> c().pearlMace, v -> c().pearlMace = v);
+        toggle("Attribute swap", "Swap items for one hit", "Swaps to the best item for a single hit in the same tick (axe against a raised shield, mace when falling) and returns to the main weapon next tick. Because the swap and hit happen before the game's tick, the attack cooldown is not lost.", () -> c().attributeSwap, v -> c().attributeSwap = v);
         toggle("Cobweb trap", "Web their feet", "Places a cobweb at the target's feet from 3 to 5 blocks away, then fights them while they are slowed. Needs cobwebs in the inventory.", () -> c().useCobwebs, v -> c().useCobwebs = v);
         toggle("Exploit totem pops", "Press after a pop", "When the target's totem pops, the AI becomes more aggressive for 4 seconds and does not retreat unless badly hurt.", () -> c().exploitTotemPop, v -> c().exploitTotemPop = v);
+        toggle("Auto-tune settings", "Learn aggression, healing...", "Tries small changes to aggression, defensiveness, heal and retreat thresholds, range, crit timing, attribute swap and S-tap, 8 fights each, and keeps what scores better. Results are noisy, so it needs dozens of fights. It changes your settings; turn it off to stop.", () -> c().autoTune, v -> c().autoTune = v);
+        button("Tuner status", "What it is testing", "Shows how many changes it accepted and rejected and what it is testing now.",
+                () -> "Show", false, () -> flash(dev.nexopvp.ai.learning.ParamTuner.describe(MemoryStore.data().tuner)));
+        button("Reset tuner", "Forget tuning progress", "Clears the tuner's progress. Your current settings stay as they are.",
+                () -> "Reset", true, () -> { MemoryStore.data().tuner = null; MemoryStore.markDirty(); flash("Tuner reset"); });
         header("Advanced learning");
         toggle("Reinforcement learning", "Value of each style across all opponents",
                 "Trains a small action-value model after every fight. It adds a learned term to the style choice, so lessons carry over to opponents it has never met.",
@@ -523,6 +535,9 @@ public final class AiScreen extends Screen {
                 "Shows the current state, style, target, health and the reason for the last decision above the hotbar.",
                 () -> c().debug, v -> c().debug = v);
         header("Playtest tools");
+        toggle("Record replays", "Save fights for playback", "Records both players' positions, health and the AI's style every quarter second and keeps the newest 40 fights.", () -> c().recordReplays, v -> c().recordReplays = v);
+        button("Replay viewer", "Watch recorded fights", "Opens a top-down playback of recorded fights.",
+                () -> "Open", false, () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new ReplayScreen(this)));
         toggle("Log fights", "One CSV row per fight",
                 "Appends each fight (outcome, damage, style, mistakes) to config/nexopvp/logs/fights.csv for tuning.",
                 () -> c().logFights, v -> c().logFights = v);
@@ -533,7 +548,7 @@ public final class AiScreen extends Screen {
                 ConfigManager.CORNERS, () -> c().hudCorner, v -> c().hudCorner = v);
         button("Export diagnostics", "Recent decisions and loadout",
                 "Writes the last 200 style decisions, loadout and settings summary to config/nexopvp/logs/diagnostics.txt. The API key is never included.",
-                () -> "Export", false, () -> flash(dev.nexopvp.tools.FightLogger.diagnostics(ai.decision.log, ai.loadout.summary(), "State " + ai.state + ", style " + ai.style()) != null ? "Saved logs/diagnostics.txt" : "Export failed"));
+                () -> "Export", false, () -> flash(dev.nexopvp.tools.FightLogger.diagnostics(ai.decision.log, ai.loadout.summary(), "State " + ai.state + ", style " + ai.style() + "\n" + profileSummary()) != null ? "Saved logs/diagnostics.txt" : "Export failed"));
         header("Profiles");
         chips("Profile", "Presets and saved profiles", "Pick a built-in preset or one you saved, then press Load.",
                 dev.nexopvp.tools.ProfileManager.list(), () -> selProfile, v -> selProfile = v);
@@ -909,5 +924,17 @@ public final class AiScreen extends Screen {
         }
         y += h3 + 8;
         return y - y0;
+    }
+
+    /** What the AI has learned about the current opponent, for the diagnostics export. */
+    private String profileSummary() {
+        var pr = ai.profile;
+        if (pr == null) return "No opponent profile.";
+        StringBuilder sb = new StringBuilder("Opponent ").append(pr.name).append(": ").append(pr.encounters).append(" fights, ")
+                .append(pr.wins).append("W/").append(pr.losses).append("L, dealt ").append((int) pr.dmgDealt).append(" took ").append((int) pr.dmgTaken)
+                .append("\nblock ").append((int) (pr.blockRate * 100)).append("%, strafe ").append((int) (pr.strafeRate * 100)).append("%, cps ")
+                .append(String.format(java.util.Locale.ROOT, "%.1f", pr.cps)).append(", air ").append((int) (pr.airRate * 100)).append("%\nStyles:");
+        pr.styles.forEach((k, v) -> sb.append("\n  ").append(k).append(" pulls ").append(String.format(java.util.Locale.ROOT, "%.1f reward %.2f", v.pulls, v.meanReward)));
+        return sb.toString();
     }
 }

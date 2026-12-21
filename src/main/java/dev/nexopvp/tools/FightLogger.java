@@ -18,20 +18,20 @@ public final class FightLogger {
 
     private static String csv(String s) { return "\"" + (s == null ? "" : s.replace("\"", "'")) + "\""; }
 
-    public static void fight(Encounter e, OpponentProfile p) {
+    public static void fight(Encounter e, OpponentProfile p, String share) {
         if (!ConfigManager.get().logFights) return;
         try {
             Path dir = ConfigManager.dir().resolve("logs");
             Files.createDirectories(dir);
             Path f = dir.resolve("fights.csv");
             StringBuilder sb = new StringBuilder();
-            if (!Files.exists(f)) sb.append("time,opponent,outcome,style,seconds,dealt,taken,minHpPct,heals,pearls,attacks,practice,reward,mistakes\n");
+            if (!Files.exists(f)) sb.append("time,opponent,outcome,style,seconds,dealt,taken,minHpPct,heals,pearls,attacks,practice,reward,mistakes,timeShare\n");
             sb.append(Instant.now()).append(',').append(csv(e.opponent)).append(',').append(e.outcome).append(',')
               .append(e.dominantStyle).append(',').append(e.ticks / 20).append(',')
               .append(String.format(java.util.Locale.ROOT, "%.1f,%.1f,%.0f", e.dealt, e.taken, e.minHpFrac * 100)).append(',')
               .append(e.heals).append(',').append(e.pearls).append(',').append(e.attacks).append(',')
               .append(e.practice).append(',').append(String.format(java.util.Locale.ROOT, "%.2f", e.reward)).append(',')
-              .append(csv(String.join("; ", e.mistakes))).append('\n');
+              .append(csv(String.join("; ", e.mistakes))).append(',').append(csv(share)).append('\n');
             Files.writeString(f, sb.toString(), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (Exception ex) {
             NexoPvPClient.LOG.warn("Fight log failed: {}", ex.toString());

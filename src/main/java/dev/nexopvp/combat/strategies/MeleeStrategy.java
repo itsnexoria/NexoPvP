@@ -10,13 +10,36 @@ import java.util.function.Predicate;
 /** Shared melee loop: equip the best weapon, aim with prediction, position, and attack when ready. */
 public abstract class MeleeStrategy implements CombatStrategy {
     protected abstract Predicate<ItemStack> weapon();
-    protected double threshold() { return 0.92; }
+    protected double threshold() { return dev.nexopvp.config.ConfigManager.get().halfSwing ? 0.86 : 0.92; }
     protected double reach() { return 3.0; }
     protected double range(CombatContext c) { return Math.min(c.cfg.preferredRange, reach() - 0.2); }
     protected boolean canHit(CombatContext c) { return true; }
     protected void prepare(CombatContext c) {}
 
-    private int blockedWait;
+    private int blockedWait, readyWait;
+
+    /**
+     * Attribute swap: pick the best item for THIS hit (axe into a raised shield, mace on a fall), attack in the same
+     * tick, and let the next tick's re-equip put the main weapon back. The game only resets the attack cooldown when
+     * the held item differs at its own tick, so swapping and hitting inside one tick keeps the charge.
+     */
+    protected boolean burstSwap(CombatContext c) {
+        var p = c.me;
+        var held = p.getMainHandStack();
+        if (c.s.reach > 3.0 || Aim.error(p, c.aimPoint()) >= 16) return false;
+        Predicate<ItemStack> want = null;
+        boolean covered = c.s.tBlocking && c.s.tHasShield && !c.s.tShieldDown && Aim.inFront(c.target, p.getEntityPos());
+        if (covered && !Inv.axe(held)) want = Inv::axe;
+        else if (!Inv.mace(held) && !p.isOnGround() && p.getVelocity().y < -0.1 && p.fallDistance >= 2.5) want = Inv::mace;
+        if (want == null || !Inv.has(p, want)) return false;
+        int orig = p.getInventory().getSelectedSlot();
+        int slot = Inv.bring(c.mc, want, Inv::tier);
+        if (slot < 0) return false;
+        Inv.select(p, slot);
+        if (c.ready(0.9)) { c.attack(); return true; } // cooldown is read with the NEW item's attack speed
+        Inv.select(p, orig);
+        return false;
+    }
 
     /**
      * A raised shield blocks everything except an axe hit (which disables it). Swinging a sword into one only
@@ -39,7 +62,22 @@ public abstract class MeleeStrategy implements CombatStrategy {
         }
         Aim.toward(c.me, c.aimPoint(), (float) c.cfg.aimSpeed);
         c.move.want(c.defaultIntent(), range(c));
+        // Spacing: while our cooldown is still charging and they are about to swing, stay just outside their reach
+        // so their hit whiffs, then close in again when we are ready.
+        if (c.cfg.spacing && c.s.dist < 3.6 && !c.ready(0.75) && !c.move.cornered
+                && (c.motion.swingImminent(4) || (c.cfg.sequencePrediction && c.s.pSwing > 0.55))) {
+            c.move.want(dev.nexopvp.movement.MovementController.Intent.HOLD_RANGE, 3.9);
+        }
         prepare(c);
-        if (c.ready(threshold()) && c.s.reach <= reach() && Aim.error(c.me, c.aimPoint()) < 16 && canHit(c) && !shouldWaitForOpening(c)) c.attack();
+        if (c.cfg.attributeSwap && burstSwap(c)) return;
+        boolean ready = c.ready(threshold());
+        double prog = c.me.getAttackCooldownProgress(0.5f);
+        boolean crit = c.cfg.critTiming && c.s.reach <= reach() + 0.6 && !c.me.isTouchingWater();
+        // Crit timing: jump as the cooldown nears full so the swing lands on the way down (+50% damage).
+        if (crit && c.me.isOnGround() && prog > 0.5 && !ready) c.move.forceJump = true;
+        if (ready) readyWait++; else readyWait = 0;
+        boolean falling = !c.me.isOnGround() && c.me.getVelocity().y < -0.03;
+        boolean critOk = !crit || falling || readyWait > 10; // never wait more than half a second for a crit
+        if (ready && critOk && c.s.reach <= reach() && Aim.error(c.me, c.aimPoint()) < 16 && canHit(c) && !shouldWaitForOpening(c)) { c.attack(); readyWait = 0; }
     }
 }

@@ -61,8 +61,8 @@ public final class AiConfig {
     public boolean useSimPriors = true;          // weak simulator priors for unfamiliar opponents
     public boolean loadoutAdaptation = true;     // let the current inventory shape style choice and caution
     public boolean crystalDefense = true;        // break end crystals that would hurt us
-    public boolean useRod = true;                // fishing-rod pull
-    public boolean sTap = true;                  // step back after every third hit
+    public boolean useRod = false;                // fishing-rod pull
+    public boolean sTap = false;                  // step back after every third hit
     public boolean dodgeProjectiles = true;      // sidestep incoming arrows
     public boolean useCobwebs = true;            // trap the target with a cobweb
     public boolean rangedHarass = true;          // shoot a bow at far targets
@@ -70,6 +70,15 @@ public final class AiConfig {
     public boolean crowdAware = true;            // react to several opponents at once
 
     // Movement / survival extras
+    public boolean recordReplays = true;         // record fights for the replay viewer
+    public boolean autoTune = false;             // slowly tune a few settings from fight results
+    public boolean halfSwing = true;             // swing at 86% cooldown: crits and sprint knockback still work, faster tempo
+    public boolean jumpReset = true;             // jump as a hit lands to cut horizontal knockback
+    public boolean spacing = true;               // step out of reach while their swing is coming and we are not ready
+    public boolean critTiming = true;            // sword/axe/spear swings land on the way down
+    public boolean pearlMace = true;             // pearl in, then wind-charge mace launch
+    public boolean attributeSwap = true;         // swap to the best item for one hit, same tick
+    public boolean elytraMace = true;            // elytra climb, swap to chestplate, mace dive
     public boolean useElytra = true;             // glide + fireworks to close gaps or escape (only if an elytra is worn)
     public boolean waterClutch = true;           // water bucket (or wind charge) to cancel lethal falls
     public boolean potionLogic = true;           // drink buffs

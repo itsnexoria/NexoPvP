@@ -54,7 +54,9 @@ public final class AiController {
 
     public final Loadout loadout = new Loadout();
     public final ActionObserver observer = new ActionObserver();
+    public final dev.nexopvp.movement.WebEscape webEscape = new dev.nexopvp.movement.WebEscape();
     public final AirController air = new AirController();
+    public final dev.nexopvp.movement.ElytraMace elytraMace = new dev.nexopvp.movement.ElytraMace();
     public final CrystalDefense crystalDef = new CrystalDefense();
     public final InventoryManager invMgr = new InventoryManager();
     public SequenceModel seqModel;
@@ -70,7 +72,7 @@ public final class AiController {
     public final dev.nexopvp.combat.RangedHarass ranged = new dev.nexopvp.combat.RangedHarass();
 
     public AiController() {
-        LearningEngine.afterFinish = (e, p) -> { llm.review(e, p); FightLogger.fight(e, p); };
+        LearningEngine.afterFinish = (e, p) -> { llm.review(e, p); FightLogger.fight(e, p, shareAndReset()); dev.nexopvp.tools.Replay.finish(e); tune(e); };
     }
 
     public AiState state = AiState.IDLE;
@@ -259,6 +261,21 @@ public final class AiController {
         }
 
         tracker.update(this, p, target, motion, combat.active, learning);
+        if (tracker.active() && sit != null) {
+            int b;
+            if (state == AiState.HEALING || state == AiState.RETREATING) b = 0;
+            else if (sit.reach > 3.0) b = 1;
+            else if (p.getAttackCooldownProgress(0.5f) < 0.9f) b = 2;
+            else b = tick - lastAttackTick <= 1 ? 3 : 4;
+            buckets[b]++;
+        }
+        if (cfg.recordReplays && tick % dev.nexopvp.tools.Replay.EVERY == 0 && target != null && tracker.active()) {
+            var f = new dev.nexopvp.tools.Replay.Frame();
+            f.t = tick; f.me = p.getHealth(); f.tg = target.getHealth();
+            f.mx = (float) p.getX(); f.mz = (float) p.getZ(); f.tx = (float) target.getX(); f.tz = (float) target.getZ();
+            f.myaw = p.getYaw(); f.tyaw = target.getYaw(); f.style = combat.active.name(); f.state = state.name();
+            dev.nexopvp.tools.Replay.add(f);
+        }
         llm.tick(this); // rate-limited, async; never blocks the tick
 
         // Practice: breathe between rounds (heal, eat, re-equip) before engaging the partner again.
@@ -273,8 +290,10 @@ public final class AiController {
             return;
         }
 
+        if (webEscape.tick(this)) { Controls.apply(mc.options); return; }
+
         // Elytra travel (only when worn and rockets are available).
-        if (air.tick(this, loadout, target, state == AiState.RETREATING)) {
+        if (elytraMace.tick(this, loadout, target) || air.tick(this, loadout, target, state == AiState.RETREATING)) {
             state = AiState.MOVING_AIR;
             Controls.apply(mc.options);
             return;
@@ -301,6 +320,7 @@ public final class AiController {
         move.threatPoint = threatCentroid(p, cfg);
         move.tick(p, target, cfg, motion, profile, sit);
         applyDodge(p, cfg);
+        if (cfg.jumpReset && p.hurtTime >= 8 && p.isOnGround() && !p.isUsingItem()) Controls.jump = true; // jump-reset
         invMgr.tick(this, sit.dist > 9);
         Controls.apply(mc.options);
 
@@ -375,6 +395,32 @@ public final class AiController {
             Controls.forward = false; Controls.back = false;
             Controls.left = dodgeDir < 0; Controls.right = dodgeDir > 0;
             Controls.sprint = true;
+        }
+    }
+
+    /** Where fight time goes: 0 healing/retreating, 1 out of reach, 2 cooldown charging, 3 attacking, 4 ready but held back. */
+    private final int[] buckets = new int[5];
+
+    private String shareAndReset() {
+        int sum = 0;
+        for (int b : buckets) sum += b;
+        String s = sum == 0 ? "" : String.format(java.util.Locale.ROOT, "heal/retreat %d%% out-of-reach %d%% charging %d%% attacking %d%% held-back %d%%",
+                100 * buckets[0] / sum, 100 * buckets[1] / sum, 100 * buckets[2] / sum, 100 * buckets[3] / sum, 100 * buckets[4] / sum);
+        java.util.Arrays.fill(buckets, 0);
+        return s;
+    }
+
+    private final java.util.Random tuneRnd = new java.util.Random();
+
+    /** Feed a finished fight to the settings tuner and apply whatever it wants tested next. */
+    private void tune(dev.nexopvp.ai.memory.Encounter e) {
+        AiConfig cfg = ConfigManager.get();
+        if (!cfg.autoTune) return;
+        var d = MemoryStore.data();
+        if (!dev.nexopvp.ai.learning.ParamTuner.valid(d.tuner)) d.tuner = dev.nexopvp.ai.learning.ParamTuner.init(dev.nexopvp.ai.learning.ParamTuner.readFrom(cfg));
+        if (dev.nexopvp.ai.learning.ParamTuner.report(d.tuner, e.reward, tuneRnd)) {
+            dev.nexopvp.ai.learning.ParamTuner.applyTo(cfg, dev.nexopvp.ai.learning.ParamTuner.active(d.tuner));
+            ConfigManager.save();
         }
     }
 }

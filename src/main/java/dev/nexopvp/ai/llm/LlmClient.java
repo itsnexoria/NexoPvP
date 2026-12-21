@@ -29,6 +29,8 @@ public final class LlmClient {
         return switch (provider) {
             case "ANTHROPIC" -> "https://api.anthropic.com";
             case "OPENAI" -> "https://api.openai.com/v1";
+            case "GROQ" -> "https://api.groq.com/openai/v1";
+            case "GEMINI" -> "https://generativelanguage.googleapis.com/v1beta/openai";
             default -> "";
         };
     }
@@ -56,6 +58,7 @@ public final class LlmClient {
         } else {
             // OpenAI's newer models require max_completion_tokens; generic compatible servers want max_tokens.
             body.addProperty(r.provider().equals("OPENAI") ? "max_completion_tokens" : "max_tokens", maxTokens);
+            if (r.provider().equals("GEMINI")) body.addProperty("reasoning_effort", "low"); // thinking tokens would eat the small reply budget
             msgs.add(msg("system", system));
             msgs.add(msg("user", user));
             body.add("messages", msgs);

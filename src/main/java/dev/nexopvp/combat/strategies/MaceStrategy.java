@@ -22,7 +22,8 @@ import java.util.function.Predicate;
  * Without wind charges it still hops and swings opportunistically while falling.
  */
 public final class MaceStrategy extends MeleeStrategy {
-    private int phase, timer, lastWind = -100, landedTicks;
+    private int phase, timer, lastWind = -100, landedTicks, lastPearl = -200, comboUntil;
+    private net.minecraft.util.math.Vec3d lastPos;
 
     @Override public CombatStyle style() { return CombatStyle.MACE; }
     @Override public boolean available(MinecraftClient mc) { return mc.player != null && Inv.has(mc.player, Inv::mace); }
@@ -37,6 +38,21 @@ public final class MaceStrategy extends MeleeStrategy {
         var p = c.me;
         boolean grounded = p.isOnGround();
         boolean hasWind = Inv.has(p, MaceStrategy::windCharge);
+
+        if (c.cfg.pearlMace && hasWind) {
+            var pos = p.getEntityPos();
+            // A jump of several blocks in one tick is the pearl teleport landing: launch immediately.
+            if (lastPos != null && pos.distanceTo(lastPos) > 6) comboUntil = c.tick + 30;
+            lastPos = pos;
+            if (comboUntil > c.tick && phase == 0 && c.s.dist < 14) {
+                c.move.forceJump = true;
+                phase = 1; timer = 1; comboUntil = 0;
+            } else if (phase == 0 && grounded && c.s.dist > 12 && c.s.dist < 30 && c.tick - lastPearl > 100
+                    && c.ai.survival.pearlIn(c.ai, p, c.target)) {
+                lastPearl = c.tick;
+                return;
+            }
+        }
 
         if (grounded) { landedTicks++; if (phase == 2 && landedTicks > 3) phase = 0; if (phase == 1 && landedTicks > 6) phase = 0; }
         else landedTicks = 0;
@@ -56,12 +72,24 @@ public final class MaceStrategy extends MeleeStrategy {
 
         int slot = Inv.bring(c.mc, Inv::mace, Inv::tier);
         if (slot >= 0) Inv.select(p, slot);
-        Aim.toward(p, c.aimPoint(), (float) c.cfg.aimSpeed);
+        if (!grounded && c.s.dist > 2.8 && phase == 2) {
+            // Steer toward where the target WILL be when we come down on it (gravity is 0.08 blocks/tick^2),
+            // not where it stands now: a moving target is otherwise missed every time.
+            double h = Math.max(0, p.getY() - c.target.getY());
+            double ticks = Math.min(22, Math.sqrt(2 * h / 0.08) + 2);
+            var lead = c.target.getEntityPos().add(c.target.getVelocity().x * ticks, 0, c.target.getVelocity().z * ticks).add(0, 1.0, 0);
+            Aim.toward(p, lead, 90f);
+        } else {
+            Aim.toward(p, c.aimPoint(), (float) c.cfg.aimSpeed);
+        }
         c.move.want(MovementController.Intent.CLOSE, 2.2);
         c.move.noStrafe = !grounded; // steer straight in the air
 
         // Phase 0 -> 1: start the launch when the target is close enough to reach after rising.
-        if (phase == 0 && grounded && hasWind && c.tick - lastWind > 40 && c.s.dist < 8 && c.s.dist > 1.5 && landedTicks > 2) {
+        // Launch only when the mace will be recharged by the time we land (~1.5 s in the air) and a miss will not kill us
+        // (a miss after a wind-charge launch is a ~7 heart fall).
+        if (phase == 0 && grounded && hasWind && c.tick - lastWind > 40 && c.s.dist < 8 && c.s.dist > 1.5 && landedTicks > 2
+                && p.getAttackCooldownProgress(0.5f) > 0.3 && p.getHealth() >= 4 + 7 * Inv.fallFactor(p)) {
             c.move.forceJump = true;
             phase = 1; timer = 3;
         } else if (phase == 0 && grounded && !hasWind && c.ready(0.85) && c.s.reach < 4.0) {
@@ -78,10 +106,12 @@ public final class MaceStrategy extends MeleeStrategy {
     @Override
     public double suitability(Situation s, OpponentProfile p) {
         boolean wind = MinecraftClient.getInstance().player != null && Inv.has(MinecraftClient.getInstance().player, MaceStrategy::windCharge);
-        double v = 0.30 + (wind ? 0.35 : 0.0);
+        double v = (wind ? 0.65 : 0.12); // without a wind charge the mace has no way to build a fall
         if (!s.tBlocking) v += 0.1;
         if (s.tArmor > 14) v += 0.1;                       // smash damage ignores a lot of armor's impact
         if (s.tWeapon.equals("mace")) v -= 0.05;
+        var me = MinecraftClient.getInstance().player;
+        if (me != null && Inv.featherFalling(me) >= 3) v += 0.1;   // a missed smash costs little with feather falling
         if (s.hazard) v -= 0.2;                            // don't launch near lava/void
         if (s.myHpFrac < 0.4) v -= 0.15;
         return v;
