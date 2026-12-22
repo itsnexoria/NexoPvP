@@ -10,9 +10,9 @@ import net.minecraft.client.option.KeyBinding;
 public final class Controls {
     private Controls() {}
 
-    public static boolean forward, back, left, right, jump, sprint, sneak, use, attackOnce;
+    public static boolean forward, back, left, right, jump, sprint, sneak, use, attackOnce, attackHold;
 
-    public static void reset() { forward = back = left = right = jump = sprint = sneak = use = attackOnce = false; }
+    public static void reset() { forward = back = left = right = jump = sprint = sneak = use = attackOnce = attackHold = false; }
 
     public static void apply(GameOptions o) {
         o.forwardKey.setPressed(forward);
@@ -27,7 +27,7 @@ public final class Controls {
             KeyBinding.onKeyPressed(net.minecraft.client.util.InputUtil.fromTranslationKey(o.attackKey.getBoundKeyTranslationKey()));
             o.attackKey.setPressed(true);
         } else {
-            o.attackKey.setPressed(false);
+            o.attackKey.setPressed(attackHold);
         }
     }
 

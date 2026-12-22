@@ -37,7 +37,7 @@ public final class ProfileManager {
     }
 
     public static boolean save(String name) {
-        if (!validName(name)) return false;
+        if (!validName(name) || PRESETS.stream().anyMatch(x -> x.equalsIgnoreCase(name.trim()))) return false; // presets would shadow it
         try {
             Files.createDirectories(dir());
             FileUtil.writeAtomic(dir().resolve(name.trim() + ".json"), GSON.toJson(ConfigManager.get()));

@@ -2,12 +2,12 @@ package dev.nexopvp.movement;
 
 import dev.nexopvp.ai.AiController;
 import dev.nexopvp.utils.Aim;
+import dev.nexopvp.utils.Controls;
 import dev.nexopvp.utils.Inv;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
 /** If we are standing in a cobweb, cut it with the best tool instead of struggling through it. */
@@ -37,8 +37,7 @@ public final class WebEscape {
         int slot = Inv.bring(ai.mc, s -> Inv.sword(s) || Inv.is(s, "shears"), Inv::tier);
         if (slot >= 0) Inv.select(p, slot);
         Aim.toward(p, Vec3d.ofCenter(web), 180f);
-        ai.mc.interactionManager.updateBlockBreakingProgress(web, Direction.UP);
-        p.swingHand(Hand.MAIN_HAND);
+        Controls.attackHold = true; // the client cancels block breaking unless the attack key is held
         return true;
     }
 }

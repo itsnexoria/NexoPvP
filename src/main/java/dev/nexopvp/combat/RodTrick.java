@@ -10,6 +10,7 @@ public final class RodTrick {
 
     public boolean tick(CombatContext c) {
         if (cd > 0) cd--;
+        if (reelIn >= 0 && !Inv.is(c.me.getMainHandStack(), "fishing_rod")) { reelIn = -1; cd = 60; } // another item is in hand: reeling would use it
         if (reelIn >= 0) {
             Aim.toward(c.me, c.aimPoint(), 120f);
             if (--reelIn == 0) {

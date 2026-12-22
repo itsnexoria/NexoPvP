@@ -66,7 +66,6 @@ public final class AiController {
     public boolean lastAttackWasAxe, lastAttackHitShield;
     private int dodgeUntil, dodgeDir = 1, poppedUntil;
     private boolean targetHadTotem;
-    private String kitSeen = "";
     public final dev.nexopvp.combat.RodTrick rod = new dev.nexopvp.combat.RodTrick();
     public final dev.nexopvp.combat.WebTrap web = new dev.nexopvp.combat.WebTrap();
     public final dev.nexopvp.combat.RangedHarass ranged = new dev.nexopvp.combat.RangedHarass();
@@ -110,8 +109,7 @@ public final class AiController {
         wasActive = false;
         state = AiState.IDLE;
         target = null; sit = null; profile = null;
-        survival.reset();
-        motion.reset();
+        resetActions();
         Controls.release();
     }
 
@@ -131,7 +129,7 @@ public final class AiController {
     private void onWorldChange() {
         tracker.abort();
         target = null; sit = null; profile = null;
-        survival.reset(); motion.reset();
+        resetActions();
         Controls.release();
     }
 
@@ -173,7 +171,7 @@ public final class AiController {
             if (mc.currentScreen instanceof DeathScreen) p.requestRespawn();
             return;
         }
-        if (state == AiState.DEAD) { state = AiState.IDLE; target = null; survival.reset(); motion.reset(); }
+        if (state == AiState.DEAD) { state = AiState.IDLE; target = null; resetActions(); }
 
         // Pause while the human is using another screen (chat, inventory...). Our own panel keeps it live.
         if (mc.currentScreen != null && !(mc.currentScreen instanceof AiScreen)) { Controls.release(); return; }
@@ -189,16 +187,15 @@ public final class AiController {
 
         if (decide) {
             PlayerEntity best = selector.select(p, mc.world, cfg, target);
-            if (best != target) { target = best; motion.reset(); combat.dwell = 999; retreatTicks = 0; } // new target: allow an immediate style pick
+            if (best != target) { target = best; motion.reset(); combat.dwell = 999; retreatTicks = 0; shieldDownUntil = poppedUntil = 0; targetHadTotem = false; lastAttackHitShield = false; } // new target: allow an immediate style pick
             profile = target != null ? MemoryStore.profile(TargetSelector.nameOf(target)) : null;
-            if (profile != null && target != null) {
-                var m = target.getMainHandStack();
-                String kit = (Inv.meleeWeapon(m) ? Inv.id(m).replaceAll(".*_", "") : "other") + "/" + Inv.id(target.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST));
-                if (!profile.lastKit.isEmpty() && !profile.lastKit.equals(kit) && !profile.lastKit.equals(kitSeen)) {
+            if (profile != null && cfg.adaptiveLearning) {
+                String kit = armorKit(target);
+                if (!profile.lastKit.isEmpty() && !profile.lastKit.equals(kit)) {
                     for (var st : profile.styles.values()) st.pulls *= 0.6; // new gear: re-explore a bit
                     MemoryStore.markDirty();
                 }
-                profile.lastKit = kit; kitSeen = kit;
+                profile.lastKit = kit;
             }
             if (profile != seqProfile) {
                 seqProfile = profile;
@@ -234,7 +231,7 @@ public final class AiController {
             fillExtras(p, cfg);
             // Retreat threshold shifts with defensiveness and what we've learned about this opponent.
             double retreatFrac = cfg.retreatHealthPercent / 100.0 + (cfg.defensiveness - 50) / 500.0
-                    + (profile != null ? (profile.retreatBias - profile.aggressionBias / 5.0) / 100.0 : 0)
+                    + (profile != null && cfg.strategyAdaptation ? (profile.retreatBias - profile.aggressionBias / 5.0) / 100.0 : 0)
                     + (llm.advice() != null ? llm.advice().retreat / 100.0 : 0)
                     + (cfg.crowdAware ? 0.04 * Math.min(sit.others, 3) : 0);
             boolean canHeal = survival.canHealSafely(sit);
@@ -290,11 +287,12 @@ public final class AiController {
             return;
         }
 
-        if (webEscape.tick(this)) { Controls.apply(mc.options); return; }
+        if (webEscape.tick(this)) { survival.offhand(this); Controls.apply(mc.options); return; }
 
         // Elytra travel (only when worn and rockets are available).
         if (elytraMace.tick(this, loadout, target) || air.tick(this, loadout, target, state == AiState.RETREATING)) {
             state = AiState.MOVING_AIR;
+            survival.offhand(this); // totem/shield upkeep must not stop while flying
             Controls.apply(mc.options);
             return;
         }
@@ -321,16 +319,31 @@ public final class AiController {
         move.tick(p, target, cfg, motion, profile, sit);
         applyDodge(p, cfg);
         if (cfg.jumpReset && p.hurtTime >= 8 && p.isOnGround() && !p.isUsingItem()) Controls.jump = true; // jump-reset
-        invMgr.tick(this, sit.dist > 9);
+        invMgr.tick(this, sit.dist > 9 && !survival.isBusy());
         Controls.apply(mc.options);
 
         if (cfg.debug && tick % 10 == 0) {
-            p.sendMessage(Text.literal(String.format("[AI] %s %s tgt=%s hp=%.0f%% | %s", state, combat.active,
+            p.sendMessage(Text.literal(String.format(java.util.Locale.ROOT, "[AI] %s %s tgt=%s hp=%.0f%% | %s", state, combat.active,
                     TargetSelector.nameOf(target), sit.myHpFrac * 100, decision.lastReason)), true);
         }
     }
 
     // ---- helpers ----
+
+    /** Armor without the chest slot (elytra swaps) and without hands, so normal item switching does not count as new gear. */
+    private static String armorKit(PlayerEntity t) {
+        return Inv.id(t.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD)) + "/"
+                + Inv.id(t.getEquippedStack(net.minecraft.entity.EquipmentSlot.LEGS)) + "/"
+                + Inv.id(t.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET));
+    }
+
+    /** Drop per-fight state so nothing (charge, combo, dive) resumes in a new life or world. */
+    private void resetActions() {
+        survival.reset(); motion.reset(); elytraMace.reset();
+        combat.strategies.values().forEach(dev.nexopvp.combat.strategies.CombatStrategy::reset);
+        shieldDownUntil = poppedUntil = dodgeUntil = 0;
+        targetHadTotem = lastAttackHitShield = false;
+    }
 
     /** Prediction, crowd and loadout fields of the Situation. */
     private void fillExtras(ClientPlayerEntity p, AiConfig cfg) {
@@ -393,13 +406,17 @@ public final class AiController {
     private void applyDodgeKeys() {
         if (tick < dodgeUntil) {
             Controls.forward = false; Controls.back = false;
-            Controls.left = dodgeDir < 0; Controls.right = dodgeDir > 0;
+            if (ConfigManager.get().avoidHazards && !move.safeStrafe(mc.player, dodgeDir)) dodgeDir = -dodgeDir;
+            boolean safe = !ConfigManager.get().avoidHazards || move.safeStrafe(mc.player, dodgeDir);
+            Controls.left = safe && dodgeDir < 0; Controls.right = safe && dodgeDir > 0;
             Controls.sprint = !mc.player.isUsingItem();
         }
     }
 
     /** Where fight time goes: 0 healing/retreating, 1 out of reach, 2 cooldown charging, 3 attacking, 4 ready but held back. */
     private final int[] buckets = new int[5];
+
+    public void clearShare() { java.util.Arrays.fill(buckets, 0); }
 
     private String shareAndReset() {
         int sum = 0;

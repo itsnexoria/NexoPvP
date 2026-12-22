@@ -23,8 +23,8 @@ public final class Hud {
         lines.add("NexoPvP  " + ai.state + " / " + ai.style());
         var s = ai.sit;
         if (ai.target != null && s != null) {
-            lines.add(String.format("Target %s  %.1f m  %.0f/%.0f hp", TargetSelector.nameOf(ai.target), s.dist, s.tHp, ai.target.getMaxHealth()));
-            if (cfg.sequencePrediction) lines.add(String.format("Predicts swing %.0f%%  block %.0f%%  heal %.0f%%", s.pSwing * 100, s.pBlock * 100, s.pHeal * 100));
+            lines.add(String.format(java.util.Locale.ROOT, "Target %s  %.1f m  %.0f/%.0f hp", TargetSelector.nameOf(ai.target), s.dist, s.tHp, ai.target.getMaxHealth()));
+            if (cfg.sequencePrediction) lines.add(String.format(java.util.Locale.ROOT, "Predicts swing %.0f%%  block %.0f%%  heal %.0f%%", s.pSwing * 100, s.pBlock * 100, s.pHeal * 100));
             if (s.others > 0) lines.add("Enemies nearby: " + (s.others + 1));
             if (s.tShieldDown) lines.add("Their shield is down");
         }

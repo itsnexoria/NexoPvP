@@ -176,6 +176,12 @@ public final class MovementController {
         Controls.sprint = sprint && fwd && !ns;
     }
 
+    /** Would a sidestep (dir < 0 left, > 0 right) avoid lava, fire and big drops? */
+    public boolean safeStrafe(ClientPlayerEntity p, int dir) {
+        ClientWorld w = MinecraftClient.getInstance().world;
+        return w != null && safeDir(p, w, p.getYaw() + (dir < 0 ? -90f : 90f));
+    }
+
     // ---------- pathfinding ----------
 
     private List<BlockPos> path = List.of();
@@ -256,7 +262,7 @@ public final class MovementController {
         for (double k : new double[]{0.9, 1.7}) {
             BlockPos at = BlockPos.ofFloored(p.getX() + d.x * k, p.getY(), p.getZ() + d.z * k);
             if (dangerous(w, at) || dangerous(w, at.up())) return false;
-            boolean ground = false;
+            boolean ground = !p.isOnGround(); // airborne (mace launch, jump): only block/lava hazards matter, or we could never steer in the air
             for (int dy = 0; dy <= 3; dy++) {
                 BlockPos g = at.down(dy);
                 if (w.getFluidState(g).isIn(FluidTags.LAVA)) return false;

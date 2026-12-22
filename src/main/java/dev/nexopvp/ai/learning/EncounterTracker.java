@@ -27,7 +27,7 @@ public final class EncounterTracker {
     private PlayerEntity tgt;
     private double lastMyHp, lastTHp;
     private int lostContact, strafeCount, blockCount, closeTicks;
-    private int healingGrace;
+    private int healingGrace, farTicks;
 
     public boolean active() { return cur != null; }
     public Encounter current() { return cur; }
@@ -38,13 +38,12 @@ public final class EncounterTracker {
 
     /** Called every AI tick while the AI is enabled and alive. */
     public void update(AiController ai, ClientPlayerEntity me, PlayerEntity target, MotionTracker mt, CombatStyle style, LearningEngine learn) {
-        if (!ConfigManager.get().adaptiveLearning) { if (cur != null) cur = null; return; }
         if (healingGrace > 0) healingGrace--;
 
         if (target == null || !target.isAlive() || target.isRemoved()) {
             if (cur != null) {
-                boolean dead = tgt != null && (!tgt.isAlive() || tgt.getHealth() <= 0);
-                if (dead) end(Encounter.Outcome.WIN, learn);
+                // isAlive() is also false when they merely leave render distance or log out, so check health.
+                if (tgt != null && tgt.getHealth() <= 0) end(Encounter.Outcome.WIN, learn);
                 else if (++lostContact > 300) end(Encounter.Outcome.DRAW, learn);
             }
             return;
@@ -52,11 +51,13 @@ public final class EncounterTracker {
         lostContact = 0;
 
         double dist = me.distanceTo(target);
+        if (cur != null && dist > 30) { if (++farTicks > 100) { end(Encounter.Outcome.DRAW, learn); farTicks = 0; return; } } else farTicks = 0; // they left: close the fight
         if (cur == null) {
             if (dist > 12) return;
             start(ai, me, target);
         } else if (target != tgt) {
-            end(Encounter.Outcome.DRAW, learn);
+            // The selector can switch away on the very tick the old target dies.
+            end(tgt.getHealth() <= 0 ? Encounter.Outcome.WIN : Encounter.Outcome.DRAW, learn);
             start(ai, me, target);
         }
 
@@ -88,6 +89,7 @@ public final class EncounterTracker {
         lastTHp = target.getHealth() + target.getAbsorptionAmount();
         lostContact = 0;
         traj.clear();
+        ai.clearShare();
         dev.nexopvp.tools.Replay.discard();
         lastRecStyle = "";
         lastRecTick = -1000;
@@ -103,7 +105,7 @@ public final class EncounterTracker {
 
     /** Update the opponent's behaviour model (slow EMAs so one odd moment doesn't dominate). */
     private void observe(ClientPlayerEntity me, PlayerEntity t, MotionTracker mt, double dist) {
-        if (prof == null || dist > 8) return;
+        if (prof == null || dist > 8 || !ConfigManager.get().adaptiveLearning) return;
         prof.observations++;
         double a = 0.01;
         prof.blockRate = OpponentProfile.ema(prof.blockRate, t.isBlocking() ? 1 : 0, a);

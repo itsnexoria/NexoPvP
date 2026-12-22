@@ -20,4 +20,7 @@ public interface CombatStrategy {
     double offensiveness();
 
     void tick(CombatContext c);
+
+    /** Forget multi-tick state (charge, combo, timers) when the style is switched in or the fight ends. */
+    default void reset() {}
 }

@@ -18,6 +18,8 @@ public abstract class MeleeStrategy implements CombatStrategy {
 
     private int blockedWait, readyWait;
 
+    @Override public void reset() { blockedWait = readyWait = 0; }
+
     /**
      * Attribute swap: pick the best item for THIS hit (axe into a raised shield, mace on a fall), attack in the same
      * tick, and let the next tick's re-equip put the main weapon back. The game only resets the attack cooldown when

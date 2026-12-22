@@ -26,6 +26,8 @@ public final class ElytraMace {
     private S st = S.IDLE;
     private int cd, boostCd, timer;
 
+    public void reset() { st = S.IDLE; cd = boostCd = timer = 0; }
+
     private static boolean chestplate(ItemStack s) { return Inv.id(s).endsWith("_chestplate"); }
     private static boolean elytra(ItemStack s) { return Inv.is(s, "elytra"); }
 

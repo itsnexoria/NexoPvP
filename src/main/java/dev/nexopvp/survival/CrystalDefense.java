@@ -8,7 +8,7 @@ import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.Box;
 
-/** Breaks nearby end crystals that would hurt us badly before they can be detonated. */
+/** Detonates a nearby end crystal on our terms when the blast hurts the opponent at least as much as us. */
 public final class CrystalDefense {
     private int cd;
 
@@ -16,13 +16,19 @@ public final class CrystalDefense {
         if (cd > 0) { cd--; return false; }
         ClientPlayerEntity p = ai.mc.player;
         if (p == null || ai.mc.world == null) return false;
-        double minDmg = Math.max(5.0, 0.25 * p.getHealth());
+        // Hitting a crystal detonates it right next to us, so it is only worth it as a trade: the blast must cost them at
+        // least as much as us, we must survive it comfortably, and it must be a real hit (not a tiny scratch).
+        var tgt = ai.target;
+        if (tgt == null) return false;
+        double hp = p.getHealth() + p.getAbsorptionAmount();
         EndCrystalEntity worst = null;
-        double worstDmg = 0;
+        double worstGain = 0;
         for (EndCrystalEntity c : ai.mc.world.getEntitiesByClass(EndCrystalEntity.class, new Box(p.getBlockPos()).expand(7), e -> true)) {
             if (p.distanceTo(c) > 4.5) continue;
-            double d = Calc.crystalDamageAt(c.getEntityPos(), p.getEntityPos(), p);
-            if (d >= minDmg && d > worstDmg) { worst = c; worstDmg = d; }
+            double mine = Calc.crystalDamageAt(c.getEntityPos(), p.getEntityPos(), p);
+            double theirs = Calc.crystalDamageAt(c.getEntityPos(), tgt.getEntityPos(), tgt);
+            if (mine < 3 || mine > hp - 5 || theirs < mine) continue;
+            if (theirs - mine > worstGain) { worst = c; worstGain = theirs - mine; }
         }
         if (worst == null) return false;
         Aim.toward(p, worst.getBoundingBox().getCenter(), 90f);

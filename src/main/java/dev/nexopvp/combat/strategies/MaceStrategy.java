@@ -26,6 +26,8 @@ public final class MaceStrategy extends MeleeStrategy {
     private int phase, timer, lastWind = -100, landedTicks, lastPearl = -200, comboUntil;
     private net.minecraft.util.math.Vec3d lastPos;
 
+    @Override public void reset() { super.reset(); phase = timer = landedTicks = comboUntil = 0; lastPos = null; }
+
     @Override public CombatStyle style() { return CombatStyle.MACE; }
     @Override public boolean available(MinecraftClient mc) { return mc.player != null && Inv.has(mc.player, Inv::mace); }
     @Override public double offensiveness() { return 0.9; }

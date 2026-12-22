@@ -89,6 +89,7 @@ public final class ConfigManager {
             AiConfig c = GSON.fromJson(Files.readString(f), AiConfig.class);
             if (c == null) return false;
             boolean en = cfg.aiEnabled;
+            keepEndpoint(c);
             cfg = c; cfg.aiEnabled = en;
             sanitize(); save();
             return true;
@@ -98,10 +99,18 @@ public final class ConfigManager {
     /** Replace all settings with another config (profiles/presets), keeping the on/off state. */
     public static void replaceWith(AiConfig c) {
         boolean en = cfg.aiEnabled;
+        keepEndpoint(c);
         cfg = c;
         cfg.aiEnabled = en;
         sanitize();
         save();
+    }
+
+    /** A shared profile must not be able to send your API key to someone else's server. */
+    private static void keepEndpoint(AiConfig c) {
+        c.llmProvider = cfg.llmProvider;
+        c.llmBaseUrl = cfg.llmBaseUrl;
+        c.llmModel = cfg.llmModel;
     }
 
     public static void reset() {

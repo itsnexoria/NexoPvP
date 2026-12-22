@@ -18,6 +18,8 @@ import java.util.function.Predicate;
 public final class CritStrategy extends MeleeStrategy {
     private int waiting;
 
+    @Override public void reset() { super.reset(); waiting = 0; }
+
     @Override public CombatStyle style() { return CombatStyle.CRIT; }
     @Override public boolean available(MinecraftClient mc) { return mc.player != null && Inv.has(mc.player, Inv::swordOrAxe); }
     @Override public double offensiveness() { return 0.4; }

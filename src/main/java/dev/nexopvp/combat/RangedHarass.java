@@ -21,13 +21,14 @@ public final class RangedHarass {
     public boolean tick(CombatContext c) {
         ClientPlayerEntity p = c.me;
         if (cd > 0) cd--;
+        if (drawing && !Inv.is(p.getMainHandStack(), "bow")) drawing = false; // something else took the hand: re-equip first
         double d = c.s.dist;
         boolean ok = c.cfg.rangedHarass && d > 12 && d < 40 && p.canSee(c.target) && c.s.myHpFrac > 0.35 && c.s.nearestOther > 10
-                && Inv.has(p, Inv::bowItem) && Inv.has(p, RangedHarass::arrow);
+                && Inv.has(p, s -> Inv.is(s, "bow")) && Inv.has(p, RangedHarass::arrow);
         if (!ok) { if (drawing) { drawing = false; } return false; }
         if (!drawing) {
             if (cd > 0) return false;
-            int slot = Inv.bring(c.mc, Inv::bowItem, s -> 0);
+            int slot = Inv.bring(c.mc, s -> Inv.is(s, "bow"), s -> 0);
             if (slot < 0) return false;
             Inv.select(p, slot);
             drawing = true;

@@ -37,8 +37,14 @@ public final class Secrets {
         try {
             JsonObject o = new JsonObject();
             o.addProperty("apiKey", key);
-            FileUtil.writeAtomic(file(), GSON.toJson(o));
-            try { Files.setPosixFilePermissions(file(), PosixFilePermissions.fromString("rw-------")); } catch (Exception ignored) {}
+            Path f = file();
+            Files.createDirectories(f.getParent());
+            Path tmp = f.resolveSibling("secrets.json.tmp");
+            Files.deleteIfExists(tmp);
+            try { Files.createFile(tmp, java.nio.file.attribute.PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))); }
+            catch (UnsupportedOperationException ignored) { Files.createFile(tmp); } // non-POSIX filesystem: nothing to restrict
+            Files.writeString(tmp, GSON.toJson(o)); // owner-only from the first byte, never world-readable
+            Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception e) {
             NexoPvPClient.LOG.error("Failed to save secrets");
         }

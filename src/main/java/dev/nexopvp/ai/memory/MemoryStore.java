@@ -26,7 +26,7 @@ public final class MemoryStore {
         public Map<String, Double> simPriors = new HashMap<>();
     }
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson GSON = new GsonBuilder().create(); // compact: this file gets large and is saved on the game thread
     private static final int MAX_HISTORY = 300;
     private static Data data = new Data();
     /** Profiles used while "opponent memory" is off: live for the session only, never written to disk. */

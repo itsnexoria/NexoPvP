@@ -69,6 +69,7 @@ public final class LlmAdvisor {
     public volatile long lastLatencyMs;
     public volatile int callsTotal;
     private long lastCall, backoffUntil;
+    private Runnable queuedReview; // client thread only
     private int failures;
 
     /** Current advice if it has not expired. */
@@ -90,6 +91,11 @@ public final class LlmAdvisor {
     public void drain() {
         Runnable r;
         while ((r = pending.poll()) != null) r.run();
+        if (queuedReview != null && !inflight.get()) {
+            Runnable q = queuedReview;
+            queuedReview = null;
+            q.run();
+        }
     }
 
     // ------------------------------------------------------------------ live advice
@@ -119,7 +125,8 @@ public final class LlmAdvisor {
     /** Called on the client thread when an encounter is recorded. */
     public void review(Encounter e, OpponentProfile p) {
         AiConfig cfg = ConfigManager.get();
-        if (!cfg.llmEnabled || !cfg.llmReview || inflight.get()) return;
+        if (!cfg.llmEnabled || !cfg.llmReview) return;
+        if (inflight.get()) { queuedReview = () -> review(e, p); return; }
         String key = Secrets.get();
         long now = System.currentTimeMillis();
         if ((key.isEmpty() && !cfg.llmProvider.equals("CUSTOM")) || now < backoffUntil || !takeBudget(now, cfg)) return;
@@ -171,7 +178,7 @@ public final class LlmAdvisor {
         if (key.isEmpty() && !cfg.llmProvider.equals("CUSTOM")) { status = "No API key set"; lastError = "Enter an API key first"; return; }
         if (inflight.get()) return;
         status = "Testing...";
-        run(request(cfg, key), "Reply with ONLY this JSON: {\"ok\": true}", "ping", 30, txt -> {
+        run(request(cfg, key), "Reply with ONLY this JSON: {\"ok\": true}", "ping", 256, txt -> {
             extract(txt);
             status = "Connection OK (" + lastLatencyMs + " ms)";
             lastError = "";

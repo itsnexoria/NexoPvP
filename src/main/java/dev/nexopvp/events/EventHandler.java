@@ -18,10 +18,13 @@ import org.lwjgl.glfw.GLFW;
 public final class EventHandler {
     private EventHandler() {}
 
+    public static KeyBinding openKey;
+
     public static void register(AiController ai) {
         KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of("nexopvp", "main"));
         KeyBinding open = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.nexopvp.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F6, cat));
+        openKey = open;
         KeyBinding toggle = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.nexopvp.toggle", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F7, cat));
 

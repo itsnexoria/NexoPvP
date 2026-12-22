@@ -125,6 +125,25 @@ public final class SurvivalManager {
 
     public void reset() { using = ""; usingTicks = 0; }
 
+    /** Totem first, otherwise shield, in the off-hand. @return true if it clicked. */
+    public boolean offhand(AiController ai) {
+        AiConfig cfg = ConfigManager.get();
+        MinecraftClient mc = ai.mc;
+        ClientPlayerEntity p = mc.player;
+        if (p == null || mc.interactionManager == null || upkeepCd > 0 && --upkeepCd > 0) return false;
+        upkeepCd = ai.target != null ? 2 : 6; // re-equip a totem fast after a pop while fighting
+        if (p.isUsingItem() || p.getOffHandStack().isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) return false;
+        if (cfg.autoTotem) {
+            int idx = Inv.find(p, st -> st.isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING));
+            if (idx >= 0) { Inv.swapOffhand(mc, idx); return true; }
+        }
+        if (cfg.autoShield && !p.getOffHandStack().isOf(net.minecraft.item.Items.SHIELD)) {
+            int idx = Inv.find(p, st -> st.isOf(net.minecraft.item.Items.SHIELD));
+            if (idx >= 0) { Inv.swapOffhand(mc, idx); return true; }
+        }
+        return false;
+    }
+
     /** @return true if survival is executing an action this tick (combat should not act). */
     public boolean tick(AiController ai) {
         AiConfig cfg = ConfigManager.get();
@@ -134,7 +153,6 @@ public final class SurvivalManager {
         trackDamage(p);
         if (healCd > 0) healCd--;
         if (pearlCd > 0) pearlCd--;
-        if (upkeepCd > 0) upkeepCd--;
         if (fireCd > 0) fireCd--;
         if (buffCd > 0) buffCd--;
         if (potionCd > 0) potionCd--;
@@ -156,23 +174,12 @@ public final class SurvivalManager {
         OpponentProfile prof = ai.profile;
 
         // 1. Off-hand management.
-        if (upkeepCd == 0) {
-            upkeepCd = t != null ? 2 : 6; // re-equip a totem fast after a pop while fighting
-            boolean hasTotemOff = p.getOffHandStack().isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING);
-            if (cfg.autoTotem && !hasTotemOff && !p.isUsingItem()) {
-                int idx = Inv.find(p, st -> st.isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING));
-                if (idx >= 0) { Inv.swapOffhand(mc, idx); return false; }
-            }
-            if (cfg.autoShield && !hasTotemOff && !p.getOffHandStack().isOf(net.minecraft.item.Items.SHIELD) && !p.isUsingItem()) {
-                int idx = Inv.find(p, st -> st.isOf(net.minecraft.item.Items.SHIELD));
-                if (idx >= 0) { Inv.swapOffhand(mc, idx); return false; }
-            }
-        }
+        if (offhand(ai)) return false;
 
         // 2/3. Combat-time decisions need a target.
         if (t != null && s != null) {
             double frac = s.myHpFrac;
-            double threshold = cfg.healBelowPercent / 100.0 + (prof != null ? prof.healBonus / 100.0 : 0)
+            double threshold = cfg.healBelowPercent / 100.0 + (prof != null && cfg.strategyAdaptation ? prof.healBonus / 100.0 : 0)
                     + (ai.llm.advice() != null ? ai.llm.advice().heal / 100.0 : 0);
 
             double theirFrac = (t.getHealth() + t.getAbsorptionAmount()) / t.getMaxHealth();
@@ -215,9 +222,9 @@ public final class SurvivalManager {
             int w = Inv.bring(mc, st -> Inv.is(st, "water_bucket"), st -> 0);
             if (w >= 0) {
                 Inv.select(p, w); p.setPitch(90f);
+                startPickup(p); // count buckets before this one is emptied
                 mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
                 fireCd = 100;
-                startPickup(p);
                 return true;
             }
         }
@@ -339,8 +346,9 @@ public final class SurvivalManager {
             Inv.select(p, slot);
             p.setPitch(90f);
             if (gh <= trigger && clutchCd == 0) {
+                startPickup(p);
                 ai.mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
-                clutchCd = 6; startPickup(p);
+                clutchCd = 6;
             }
             return true;
         }
@@ -423,7 +431,7 @@ public final class SurvivalManager {
             if (i == 1 && Inv.is(worn, "elytra")) continue; // elytra is worn on purpose
             final String suf = suffix[i];
             int bestIdx = -1;
-            double bestScore = armorScore(worn) + 60; // must beat what we wear by a clear margin
+            double bestScore = worn.isEmpty() ? -1 : armorScore(worn) + 60; // anything fills an empty slot; upgrades need a clear margin
             for (int k = 0; k < 36; k++) {
                 ItemStack st = p.getInventory().getStack(k);
                 if (st.isEmpty() || !Inv.id(st).endsWith(suf)) continue;

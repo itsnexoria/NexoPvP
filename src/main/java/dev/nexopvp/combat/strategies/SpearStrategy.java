@@ -33,6 +33,8 @@ public final class SpearStrategy extends MeleeStrategy {
     private boolean charging;
     private int chargeTicks, cooldown, recover;
 
+    @Override public void reset() { super.reset(); charging = false; chargeTicks = recover = 0; }
+
     @Override public CombatStyle style() { return CombatStyle.SPEAR; }
     @Override public boolean available(MinecraftClient mc) { return mc.player != null && Inv.has(mc.player, Inv::spear); }
     @Override public double offensiveness() { return 0.35; }

@@ -12,13 +12,7 @@ public final class Calc {
      * so the AI never takes a crystal trade it can't afford.
      */
     public static double crystalDamage(Vec3d crystal, LivingEntity e) {
-        double d = e.getEntityPos().add(0, e.getHeight() * 0.5, 0).distanceTo(crystal) / 12.0;
-        if (d > 1) return 0;
-        double impact = 1 - d;
-        double dmg = (impact * impact + impact) / 2.0 * 7.0 * 12.0 + 1.0;
-        dmg *= 1.5;
-        dmg *= 1.0 - Math.min(20.0, e.getArmor()) / 25.0;
-        return dmg;
+        return crystalDamageAt(crystal, e.getEntityPos(), e);
     }
 
     /** Same as crystalDamage but for where the entity is expected to be (movement prediction). */

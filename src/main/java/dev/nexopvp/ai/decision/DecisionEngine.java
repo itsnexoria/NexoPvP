@@ -47,7 +47,7 @@ public final class DecisionEngine {
         }
 
         double shift = (cfg.loadoutAdaptation && kit != null ? kit.aggressionShift() : 0);
-        double agg = (cfg.aggression + shift + (prof != null ? prof.aggressionBias : 0) + (adv != null ? adv.aggression : 0) - 50) / 50.0;
+        double agg = (cfg.aggression + shift + (prof != null && cfg.strategyAdaptation ? prof.aggressionBias : 0) + (adv != null ? adv.aggression : 0) - 50) / 50.0;
         if (s.tPopped) agg += 0.4;
         agg = Math.max(-1, Math.min(1, agg));
 
@@ -86,7 +86,7 @@ public final class DecisionEngine {
             result = cur;
         }
         if (result == best) {
-            lastReason = String.format("best %s (%.2f) risk=%.2f threat=%.2f%s", best, bestScore, s.risk, s.threat,
+            lastReason = String.format(java.util.Locale.ROOT, "best %s (%.2f) risk=%.2f threat=%.2f%s", best, bestScore, s.risk, s.threat,
                     adv != null && adv.style != null ? " [LLM: " + adv.style + "]" : "");
         }
         log.addLast("t" + tick + " " + result + " | " + lastReason);

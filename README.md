@@ -1,6 +1,6 @@
 # NexoPvP (Fabric 1.21.11, client-side)
 
-Build: `./gradlew build` (wrapper included). Jar: `build/libs/nexopvp-1.0.4.jar`. Test in dev: `./gradlew runClient`.
+Build: `./gradlew build` (wrapper included). Jar: `build/libs/nexopvp-1.0.5.jar`. Test in dev: `./gradlew runClient`.
 
 Keys: F6 opens the control panel, F7 toggles the AI (both rebindable in Controls > NexoPvP).
 

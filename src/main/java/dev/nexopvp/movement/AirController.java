@@ -29,9 +29,9 @@ public final class AirController {
         if (p.isTouchingWater() || p.isInLava()) return false;
 
         if (!gliding) {
-            if (p.isOnGround()) { Controls.jump = jumpPhase == 0; jumpPhase = 1; return true; }
+            if (p.isOnGround()) { Controls.jump = jumpPhase != 1; jumpPhase = Controls.jump ? 1 : 0; return true; } // retry until airborne
             Vec3d v = p.getVelocity();
-            if (v.y < -0.08 && jumpPhase == 1) { Controls.jump = true; jumpPhase = 2; }
+            if (v.y < -0.08 && jumpPhase != 2) { Controls.jump = true; jumpPhase = 2; }
             return true;
         }
         jumpPhase = 0;

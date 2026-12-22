@@ -131,6 +131,13 @@ public final class AiScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+        var open = dev.nexopvp.events.EventHandler.openKey;
+        if (open != null && open.matchesKey(input) && !(getFocused() instanceof TextFieldWidget)) { close(); return true; }
+        return super.keyPressed(input);
+    }
+
+    @Override
     public void removed() {
         Secrets.save();
         ConfigManager.save();
@@ -221,7 +228,7 @@ public final class AiScreen extends Screen {
                 () -> c().skipCreative, v -> c().skipCreative = v);
         field("Ignored players", "Comma separated names",
                 "Names the AI will never attack, for example you and your admins. Not case sensitive.",
-                String.join(", ", c().ignoredNames), 200, false, s -> {
+                String.join(", ", c().ignoredNames), 1000, false, s -> {
                     List<String> l = new ArrayList<>();
                     for (String n : s.split(",")) if (!n.trim().isEmpty()) l.add(n.trim());
                     c().ignoredNames = l;
@@ -335,8 +342,8 @@ public final class AiScreen extends Screen {
                 "Puts a shield in the off-hand when no totem is needed. Required for the Shield combat style.",
                 () -> c().autoShield, v -> c().autoShield = v);
         header("Upkeep");
-        toggle("Auto armor", "Fill empty armor slots",
-                "Equips spare armor into empty armor slots. It does not swap out worn pieces.",
+        toggle("Auto armor", "Equip and upgrade armor",
+                "Fills empty armor slots and swaps in better or much fresher pieces while no enemy is close.",
                 () -> c().autoArmor, v -> c().autoArmor = v);
         toggle("Auto eat", "Eat when hungry and safe",
                 "Eats normal food when hunger is low and no enemy is close. Avoids harmful foods.",
@@ -345,7 +352,7 @@ public final class AiScreen extends Screen {
 
     private void buildIntelligence() {
         header("Tactics");
-        toggle("Bow harassment", "Shoot far targets", "Uses a bow or crossbow (with arrows) on targets 12 to 40 blocks away that are in sight and no other enemies are close. It switches back to melee when they close in.", () -> c().rangedHarass, v -> c().rangedHarass = v);
+        toggle("Bow harassment", "Shoot far targets", "Uses a bow (with arrows) on targets 12 to 40 blocks away that are in sight and no other enemies are close. It switches back to melee when they close in.", () -> c().rangedHarass, v -> c().rangedHarass = v);
         toggle("Fishing rod pull", "Yank them into range", "Casts a fishing rod at a target 4 to 7 blocks away and reels it in after a few ticks to pull them close. Needs a fishing rod in the inventory.", () -> c().useRod, v -> c().useRod = v);
         toggle("S-tap", "Reset knockback", "After every third hit the AI briefly steps back (instead of the usual sprint reset) to reset knockback and keep its spacing.", () -> c().sTap, v -> c().sTap = v);
         toggle("Dodge projectiles", "Sidestep arrows", "Detects arrows and tridents flying at you and strafes out of their path for a few ticks.", () -> c().dodgeProjectiles, v -> c().dodgeProjectiles = v);
@@ -422,7 +429,7 @@ public final class AiScreen extends Screen {
                 () -> c().practiceMode, v -> c().practiceMode = v);
         field("Sparring partners", "Comma separated names",
                 "Names of the players to train against, for example your alt account or an admin. Not case sensitive.",
-                String.join(", ", c().practicePartners), 200, false, s -> {
+                String.join(", ", c().practicePartners), 1000, false, s -> {
                     List<String> l = new ArrayList<>();
                     for (String n : s.split(",")) if (!n.trim().isEmpty()) l.add(n.trim());
                     c().practicePartners = l;
@@ -467,7 +474,7 @@ public final class AiScreen extends Screen {
                 "Master switch for all LLM features. Calls run on a background thread and are rate limited, so they cannot lag the game.",
                 () -> c().llmEnabled, v -> c().llmEnabled = v);
         chips("Provider", "API format",
-                "Anthropic: Claude models. OpenAI: OpenAI models. Custom: any OpenAI-compatible server (OpenRouter, Ollama, LM Studio...). Switching provider swaps the default model if you have not changed it.",
+                "Anthropic, OpenAI, Groq, Gemini, or Custom: any OpenAI-compatible server (OpenRouter, Ollama, LM Studio...). Switching provider swaps the default model if you have not changed it.",
                 ConfigManager.PROVIDERS, () -> c().llmProvider, v -> {
                     String old = c().llmProvider;
                     c().llmProvider = v;
@@ -781,7 +788,7 @@ public final class AiScreen extends Screen {
         if (p != null) {
             double hp = p.getHealth(), ab = p.getAbsorptionAmount(), mx = Math.max(1, p.getMaxHealth());
             double frac = Math.min(1, (hp + ab) / mx);
-            Ui.text(g, String.format("%.1f / %.0f%s", hp, mx, ab > 0 ? String.format("  +%.0f", ab) : ""), x2 + 10, y + 22, Ui.TEXT);
+            Ui.text(g, String.format(java.util.Locale.ROOT, "%.1f / %.0f%s", hp, mx, ab > 0 ? String.format(java.util.Locale.ROOT, "  +%.0f", ab) : ""), x2 + 10, y + 22, Ui.TEXT);
             Ui.bar(g, x2 + 10, y + 36, cw3 - 20, 8, frac, frac > 0.5 ? Ui.GOOD : frac > 0.25 ? Ui.WARN : Ui.BAD);
             Ui.text(g, "Food " + p.getHungerManager().getFoodLevel() + "/20   Armor " + p.getArmor(), x2 + 10, y + 52, Ui.DIM);
         }
@@ -795,7 +802,7 @@ public final class AiScreen extends Screen {
             Ui.text(g, Ui.tr().trimToWidth(ai.target.getName().getString(), cw3 - 20), x3 + 10, y + 22, acc);
             double tf = ai.sit != null ? ai.sit.tHpFrac : 1;
             Ui.bar(g, x3 + 10, y + 36, cw3 - 20, 8, tf, Ui.BAD);
-            Ui.text(g, String.format("%.1f blocks  \u00b7  %s", ai.target.distanceTo(p), ai.sit != null ? ai.sit.tWeapon : "?"), x3 + 10, y + 52, Ui.DIM);
+            Ui.text(g, String.format(java.util.Locale.ROOT, "%.1f blocks  \u00b7  %s", ai.target.distanceTo(p), ai.sit != null ? ai.sit.tWeapon : "?"), x3 + 10, y + 52, Ui.DIM);
         } else {
             Ui.text(g, "none", x3 + 10, y + 22, Ui.DIM);
         }
@@ -818,7 +825,7 @@ public final class AiScreen extends Screen {
                 Ui.text(g, "n/a", x + 10 + nameW, by, 0xFF4B5563);
             } else {
                 Ui.bar(g, x + 10 + nameW, by + 1, barW, 7, Math.max(0, sc) / 0.9, active ? acc : Ui.mix(Ui.CTRL, acc, 0.45f));
-                Ui.text(g, String.format("%.2f", sc), x + 10 + nameW + barW + 6, by, active ? Ui.TEXT : Ui.DIM);
+                Ui.text(g, String.format(java.util.Locale.ROOT, "%.2f", sc), x + 10 + nameW + barW + 6, by, active ? Ui.TEXT : Ui.DIM);
             }
         }
         int rx = x + (int) (w * 0.5), rw = w - (int) (w * 0.5) - 14;
@@ -842,9 +849,9 @@ public final class AiScreen extends Screen {
         String learn = !cfg.adaptiveLearning ? "OFF (not recording)" : !cfg.strategyAdaptation ? "Recording only (adaptation off)"
                 : "Active" + (ai.tracker.active() ? " \u2013 fight in progress" : "");
         Ui.text(g, learn, x + 10, y + 22, cfg.adaptiveLearning && cfg.strategyAdaptation ? Ui.GOOD : Ui.WARN);
-        Ui.text(g, String.format("Fights %d   Wins %d   Losses %d   Opponents known %d", d.total, d.wins, d.losses, d.profiles.size()), x + 10, y + 36, Ui.TEXT);
+        Ui.text(g, String.format(java.util.Locale.ROOT, "Fights %d   Wins %d   Losses %d   Opponents known %d", d.total, d.wins, d.losses, d.profiles.size()), x + 10, y + 36, Ui.TEXT);
         Ui.bar(g, x + 10, y + 52, w - 100, 8, wr / 100.0, Ui.GOOD);
-        Ui.textR(g, String.format("%.0f%% win rate", wr), x + w - 10, y + 52, Ui.TEXT);
+        Ui.textR(g, String.format(java.util.Locale.ROOT, "%.0f%% win rate", wr), x + w - 10, y + 52, Ui.TEXT);
         y += 78;
         return y - y0;
     }
@@ -852,7 +859,7 @@ public final class AiScreen extends Screen {
     private void meter(DrawContext g, int x, int y, int w, String label, double v, int color) {
         Ui.text(g, label, x, y, Ui.DIM);
         Ui.bar(g, x + 62, y + 1, w - 62 - 34, 7, v, color);
-        Ui.textR(g, String.format("%.0f%%", v * 100), x + w, y, Ui.TEXT);
+        Ui.textR(g, String.format(java.util.Locale.ROOT, "%.0f%%", v * 100), x + w, y, Ui.TEXT);
     }
 
     // ------------------------------------------------------------------ insights
@@ -879,7 +886,7 @@ public final class AiScreen extends Screen {
                 int len = (int) Math.round(bw / 2.0 * Math.abs(f));
                 if (f >= 0) g.fill(mid, by + 1, mid + len, by + 9, Ui.GOOD);
                 else g.fill(mid - len, by + 1, mid, by + 9, Ui.BAD);
-                Ui.text(g, String.format("%.1f fights", s.pulls), bx + bw + 8, by, Ui.DIM);
+                Ui.text(g, String.format(java.util.Locale.ROOT, "%.1f fights", s.pulls), bx + bw + 8, by, Ui.DIM);
             } else {
                 Ui.text(g, "no data", bx + bw + 8, by, 0xFF4B5563);
             }
@@ -902,8 +909,8 @@ public final class AiScreen extends Screen {
             for (var e : p.styles.entrySet()) if (e.getValue().pulls >= 0.5 && e.getValue().meanReward > bm) { bm = e.getValue().meanReward; best = e.getKey(); }
             Ui.text(g, p.name, x + 10, py, acc);
             Ui.textR(g, p.wins + "W / " + p.losses + "L", x + w - 10, py, p.wins >= p.losses ? Ui.GOOD : Ui.BAD);
-            Ui.text(g, "Best style: " + Ui.pretty(best) + String.format("   adapted: heal +%.0f, aggression %+.0f, retreat +%.0f", p.healBonus, p.aggressionBias, p.retreatBias), x + 10, py + 12, Ui.TEXT);
-            Ui.text(g, String.format("Blocks %.0f%%  \u00b7  strafes %.0f%%  \u00b7  %.1f CPS  \u00b7  heals %.0f%%", p.blockRate * 100, p.strafeRate * 100, p.cps, p.healRate * 100), x + 10, py + 24, Ui.DIM);
+            Ui.text(g, "Best style: " + Ui.pretty(best) + String.format(java.util.Locale.ROOT, "   adapted: heal +%.0f, aggression %+.0f, retreat +%.0f", p.healBonus, p.aggressionBias, p.retreatBias), x + 10, py + 12, Ui.TEXT);
+            Ui.text(g, String.format(java.util.Locale.ROOT, "Blocks %.0f%%  \u00b7  strafes %.0f%%  \u00b7  %.1f CPS  \u00b7  heals %.0f%%", p.blockRate * 100, p.strafeRate * 100, p.cps, p.healRate * 100), x + 10, py + 24, Ui.DIM);
             String note = p.notes == null || p.notes.isEmpty() ? "" : "Coach: " + p.notes;
             if (!note.isEmpty()) Ui.text(g, Ui.tr().trimToWidth(note, w - 20), x + 10, py + 36, 0xFF9AA7B4);
         }
@@ -919,7 +926,7 @@ public final class AiScreen extends Screen {
         for (int i = 0; i < recent.size(); i++) {
             Encounter e = recent.get(i);
             int col = e.outcome == Encounter.Outcome.WIN ? Ui.GOOD : e.outcome == Encounter.Outcome.LOSS ? Ui.BAD : Ui.DIM;
-            String line = String.format("%s  vs %s  [%s]  %.0f dealt / %.0f taken", e.outcome, e.opponent, Ui.pretty(e.dominantStyle), e.dealt, e.taken)
+            String line = String.format(java.util.Locale.ROOT, "%s  vs %s  [%s]  %.0f dealt / %.0f taken", e.outcome, e.opponent, Ui.pretty(e.dominantStyle), e.dealt, e.taken)
                     + (e.mistakes.isEmpty() ? "" : "   ! " + e.mistakes.get(0));
             Ui.text(g, Ui.tr().trimToWidth(line, w - 20), x + 10, y + 24 + i * 12, col);
         }

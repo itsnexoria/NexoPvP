@@ -21,7 +21,7 @@ public final class CombatManager {
     }
 
     public void setActive(CombatStyle s) {
-        if (s != active) { active = s; dwell = 0; }
+        if (s != active) { active = s; dwell = 0; strategies.get(s).reset(); }
     }
 
     public void tick(CombatContext c) {
