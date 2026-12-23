@@ -28,19 +28,17 @@ public final class EncounterTracker {
     private PlayerEntity tgt;
     private double lastMyHp, lastTHp;
     private int lostContact, strafeCount, blockCount, closeTicks;
-    private int healingGrace, farTicks;
+    private int farTicks;
 
     public boolean active() { return cur != null; }
     public Encounter current() { return cur; }
 
     public void noteAttack() { if (cur != null) cur.attacks++; }
-    public void noteHeal(int items) { if (cur != null) { cur.heals++; healingGrace = 40; } }
+    public void noteHeal(int items) { if (cur != null) { cur.heals++; } }
     public void notePearl() { if (cur != null) cur.pearls++; }
 
     /** Called every AI tick while the AI is enabled and alive. */
     public void update(AiController ai, ClientPlayerEntity me, PlayerEntity target, MotionTracker mt, CombatStyle style, LearningEngine learn) {
-        if (healingGrace > 0) healingGrace--;
-
         if (target == null || !target.isAlive() || target.isRemoved()) {
             if (cur != null) {
                 // isAlive() is also false when they merely leave render distance or log out, so check health.
@@ -69,7 +67,7 @@ public final class EncounterTracker {
         double tHp = target.getHealth() + target.getAbsorptionAmount();
         if (myHp < lastMyHp) {
             cur.taken += lastMyHp - myHp;
-            if (healingGrace > 0 || me.isUsingItem()) cur.hitsWhileHealing++;
+            if (ai.survival.isBusy()) cur.hitsWhileHealing++; // eating or drinking, not blocking or instant splashes
         }
         if (tHp < lastTHp) cur.dealt += lastTHp - tHp;
         lastMyHp = myHp; lastTHp = tHp;
@@ -122,12 +120,18 @@ public final class EncounterTracker {
         MemoryStore.markDirty();
     }
 
-    public void onSelfDeath(LearningEngine learn) { if (cur != null) end(Encounter.Outcome.LOSS, learn); }
+    public void onSelfDeath(LearningEngine learn) {
+        if (cur == null) return;
+        cur.taken += lastMyHp; // the killing blow lands after the last update
+        cur.minHpFrac = 0;
+        end(Encounter.Outcome.LOSS, learn);
+    }
     public void abort() { cur = null; tgt = null; prof = null; traj.clear(); }
 
     private void end(Encounter.Outcome o, LearningEngine learn) {
         if (cur == null) return;
         cur.outcome = o;
+        if (o == Encounter.Outcome.WIN) cur.dealt += lastTHp;
         if (prof != null) learn.finish(cur, prof, traj);
         cur = null; tgt = null; prof = null;
     }

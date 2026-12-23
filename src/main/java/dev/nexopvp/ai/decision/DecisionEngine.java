@@ -34,6 +34,8 @@ public final class DecisionEngine {
     public final Map<CombatStyle, Double> lastScores = new EnumMap<>(CombatStyle.class);
     /** Last decisions, newest last (used by diagnostics export and logging). */
     public final ArrayDeque<String> log = new ArrayDeque<>();
+    private CombatStyle loggedStyle;
+    private int loggedTick;
 
     public CombatStyle choose(MinecraftClient mc, Situation s, OpponentProfile prof, AiConfig cfg, CombatManager cm,
                               LearningEngine learn, LlmAdvisor.Advice adv, Loadout kit, int tick) {
@@ -89,8 +91,12 @@ public final class DecisionEngine {
             lastReason = String.format(java.util.Locale.ROOT, "best %s (%.2f) risk=%.2f threat=%.2f%s", best, bestScore, s.risk, s.threat,
                     adv != null && adv.style != null ? " [LLM: " + adv.style + "]" : "");
         }
-        log.addLast("t" + tick + " " + result + " | " + lastReason);
-        while (log.size() > 200) log.removeFirst();
+        // One line per change or per second, so the export covers minutes instead of 10 seconds.
+        if (result != loggedStyle || tick - loggedTick >= 20 || tick < loggedTick) {
+            loggedStyle = result; loggedTick = tick;
+            log.addLast("t" + tick + " " + result + " | " + lastReason);
+            while (log.size() > 200) log.removeFirst();
+        }
         return result;
     }
 }

@@ -259,12 +259,13 @@ public final class AiController {
         }
 
         tracker.update(this, p, target, motion, combat.active, learning);
-        if (tracker.active() && sit != null) {
+        if (tracker.active() && sit != null && target != null) {
             int b;
             if (state == AiState.HEALING || state == AiState.RETREATING) b = 0;
-            else if (sit.reach > 3.0) b = 1;
-            else if (p.getAttackCooldownProgress(0.5f) < 0.9f) b = 2;
-            else b = tick - lastAttackTick <= 1 ? 3 : 4;
+            else if (tick == lastAttackTick) b = 4; // checked first: attacking resets the cooldown
+            else if (sit.reach > 6.0) b = 1;
+            else if (sit.reach > 3.0) b = 2;
+            else b = p.getAttackCooldownProgress(0.5f) < 0.9f ? 3 : 5;
             buckets[b]++;
         }
         if (cfg.recordReplays && tick % dev.nexopvp.tools.Replay.EVERY == 0 && target != null && tracker.active()) {
@@ -415,15 +416,15 @@ public final class AiController {
     }
 
     /** Where fight time goes: 0 healing/retreating, 1 out of reach, 2 cooldown charging, 3 attacking, 4 ready but held back. */
-    private final int[] buckets = new int[5];
+    private final int[] buckets = new int[6];
 
     public void clearShare() { java.util.Arrays.fill(buckets, 0); }
 
     private String shareAndReset() {
         int sum = 0;
         for (int b : buckets) sum += b;
-        String s = sum == 0 ? "" : String.format(java.util.Locale.ROOT, "heal/retreat %d%% out-of-reach %d%% charging %d%% attacking %d%% held-back %d%%",
-                100 * buckets[0] / sum, 100 * buckets[1] / sum, 100 * buckets[2] / sum, 100 * buckets[3] / sum, 100 * buckets[4] / sum);
+        String s = sum == 0 ? "" : String.format(java.util.Locale.ROOT, "heal/retreat %d%% far %d%% just-out-of-reach %d%% charging %d%% attacking %d%% held-back %d%%",
+                100 * buckets[0] / sum, 100 * buckets[1] / sum, 100 * buckets[2] / sum, 100 * buckets[3] / sum, 100 * buckets[4] / sum, 100 * buckets[5] / sum);
         java.util.Arrays.fill(buckets, 0);
         return s;
     }

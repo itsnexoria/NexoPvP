@@ -82,7 +82,7 @@ public final class MovementController {
                 double r = kiting ? range + 0.6 : aggressive ? Math.max(1.5, range - 0.5) : range;
                 fwd = hd > r;
                 back = hd < r - 1.0 && !aggressive;
-                sprint = hd > r + 1.0;
+                sprint = fwd; // walking cannot catch a sprinting opponent, and only sprint hits knock back
                 if (cfg.bunnyHop && hd > 5 && sprint && p.isOnGround() && !kiting) jump = true; // sprint-jumping closes a gap faster than running
             }
             case HOLD_RANGE -> {
@@ -142,8 +142,8 @@ public final class MovementController {
                 if (prof != null && prof.strafeRate > 0.6) strafeTimer = Math.max(4, strafeTimer - 3); // they strafe a lot: stay unpredictable
             }
             if (cfg.strafeIntensity > 0) { left = strafeDir > 0; right = strafeDir < 0; }
-            // Strafing and sprinting forward at melee range hurts accuracy: drop sprint inside 3.5 blocks.
-            if (hd < 3.5) sprint = false;
+            // Point blank, sprinting only runs us past them.
+            if (hd < 2.5) sprint = false;
         }
 
         // Cornered: break out sideways toward the most open side.

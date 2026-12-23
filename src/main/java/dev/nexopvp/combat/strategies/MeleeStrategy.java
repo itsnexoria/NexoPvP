@@ -77,6 +77,8 @@ public abstract class MeleeStrategy implements CombatStrategy {
         boolean crit = c.cfg.critTiming && c.s.reach <= reach() + 0.6 && !c.me.isTouchingWater();
         // Crit timing: jump as the cooldown nears full so the swing lands on the way down (+50% damage).
         if (crit && c.me.isOnGround() && prog > 0.5 && !ready) c.move.forceJump = true;
+        // A sprinting hit cannot crit: let go of sprint on the way down.
+        if (crit && !c.me.isOnGround() && c.me.getVelocity().y < 0 && c.s.reach <= reach()) c.move.noSprint = true;
         if (ready) readyWait++; else readyWait = 0;
         boolean falling = !c.me.isOnGround() && c.me.getVelocity().y < -0.03;
         boolean critOk = !crit || falling || readyWait > 10; // never wait more than half a second for a crit
