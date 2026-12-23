@@ -105,12 +105,13 @@ public final class AiScreen extends Screen {
         confirmWipe = false;
 
         int ty = top + HEAD + 8;
+        int step = Math.min(27, (ph - HEAD - 12) / Tab.values().length); // shrink to fit small windows
         for (Tab t : Tab.values()) {
             Ui.TabBtn b = new Ui.TabBtn(t.title, () -> tab == t, () -> { tab = t; scroll = 0; clearAndInit(); });
-            b.setX(left + 6); b.setY(ty); b.setWidth(SIDE - 12); b.setHeight(24);
+            b.setX(left + 6); b.setY(ty); b.setWidth(SIDE - 12); b.setHeight(step - 2);
             b.setTooltip(Tooltip.of(Text.literal(t.tip)));
             addDrawableChild(b);
-            ty += 27;
+            ty += step;
         }
         Ui.Pill master = new Ui.Pill(ai::isEnabled, ai::toggle);
         master.setX(left + pw - 122); master.setY(top + 8); master.setWidth(112); master.setHeight(20);
@@ -265,6 +266,10 @@ public final class AiScreen extends Screen {
     }
 
     private void buildMovement() {
+        header("Control");
+        toggle("Manual override", "Your keys win",
+                "While you hold a movement or jump key, you steer and the AI keeps aiming and attacking. It takes over again half a second after you let go.",
+                () -> c().manualOverride, v -> c().manualOverride = v);
         header("Air and clutch");
         toggle("Elytra and fireworks", "Fly to far or fleeing targets",
                 "Only works if an elytra is already worn and fireworks are in the inventory. Chases targets over 18 blocks away and flees by air when retreating. It lands and fights on foot within about 10 blocks.",
@@ -352,7 +357,7 @@ public final class AiScreen extends Screen {
 
     private void buildIntelligence() {
         header("Tactics");
-        toggle("Bow harassment", "Shoot far targets", "Uses a bow (with arrows) on targets 12 to 40 blocks away that are in sight and no other enemies are close. It switches back to melee when they close in.", () -> c().rangedHarass, v -> c().rangedHarass = v);
+        toggle("Bow harassment", "Shoot far targets", "Uses a bow or crossbow (with arrows) on targets 12 to 40 blocks away that are in sight and no other enemies are close. It switches back to melee when they close in.", () -> c().rangedHarass, v -> c().rangedHarass = v);
         toggle("Fishing rod pull", "Yank them into range", "Casts a fishing rod at a target 4 to 7 blocks away and reels it in after a few ticks to pull them close. Needs a fishing rod in the inventory.", () -> c().useRod, v -> c().useRod = v);
         toggle("S-tap", "Reset knockback", "After every third hit the AI briefly steps back (instead of the usual sprint reset) to reset knockback and keep its spacing.", () -> c().sTap, v -> c().sTap = v);
         toggle("Dodge projectiles", "Sidestep arrows", "Detects arrows and tridents flying at you and strafes out of their path for a few ticks.", () -> c().dodgeProjectiles, v -> c().dodgeProjectiles = v);
@@ -370,6 +375,9 @@ public final class AiScreen extends Screen {
                 () -> "Show", false, () -> flash(dev.nexopvp.ai.learning.ParamTuner.describe(MemoryStore.data().tuner)));
         button("Reset tuner", "Forget tuning progress", "Clears the tuner's progress. Your current settings stay as they are.",
                 () -> "Reset", true, () -> { MemoryStore.data().tuner = null; MemoryStore.markDirty(); flash("Tuner reset"); });
+        header("Explosives");
+        toggle("Anchor bombs", "Overworld and End", "Places, charges and detonates a respawn anchor near the target when it hurts them more than you. Needs anchors and glowstone. Destroys terrain.", () -> c().anchorBombs, v -> c().anchorBombs = v);
+        toggle("Bed bombs", "Nether and End", "Places and detonates a bed near the target when it hurts them more than you. Destroys terrain.", () -> c().bedBombs, v -> c().bedBombs = v);
         header("Advanced learning");
         toggle("Reinforcement learning", "Value of each style across all opponents",
                 "Trains a small action-value model after every fight. It adds a learned term to the style choice, so lessons carry over to opponents it has never met.",

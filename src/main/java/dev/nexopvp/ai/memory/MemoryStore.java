@@ -31,7 +31,12 @@ public final class MemoryStore {
     private static Data data = new Data();
     /** Profiles used while "opponent memory" is off: live for the session only, never written to disk. */
     private static final Map<String, OpponentProfile> session = new HashMap<>();
-    private static boolean dirty;
+    private static volatile boolean dirty;
+    private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "nexopvp-save");
+        t.setDaemon(true);
+        return t;
+    });
 
     private MemoryStore() {}
 
@@ -60,11 +65,22 @@ public final class MemoryStore {
 
     public static void save() {
         try {
-            FileUtil.writeAtomic(ConfigManager.dir().resolve("memory.json"), GSON.toJson(data));
+            Path f = ConfigManager.dir().resolve("memory.json");
+            String json = GSON.toJson(data); // snapshot on the game thread; only the disk write moves off it
             dirty = false;
+            IO.execute(() -> {
+                try { FileUtil.writeAtomic(f, json); }
+                catch (Exception e) { dirty = true; NexoPvPClient.LOG.error("Failed to write memory", e); }
+            });
         } catch (Exception e) {
             NexoPvPClient.LOG.error("Failed to save memory", e);
         }
+    }
+
+    /** Wait for queued writes (game shutdown). */
+    public static void flush() {
+        try { IO.submit(() -> {}).get(10, java.util.concurrent.TimeUnit.SECONDS); }
+        catch (Exception e) { NexoPvPClient.LOG.warn("Memory write did not finish: {}", e.toString()); }
     }
 
     public static OpponentProfile profile(String name) {

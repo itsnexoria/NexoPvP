@@ -7,6 +7,7 @@ import java.util.List;
 public final class AiConfig {
     // Core
     public boolean aiEnabled = false;
+    public boolean manualOverride = true;        // holding a movement key takes over movement
 
     // Combat
     public boolean autonomousCombat = true;
@@ -68,6 +69,10 @@ public final class AiConfig {
     public boolean rangedHarass = true;          // shoot a bow at far targets
     public boolean exploitTotemPop = true;       // press the attack right after their totem pops
     public boolean crowdAware = true;            // react to several opponents at once
+
+    // Explosives: opt-in, they damage terrain
+    public boolean anchorBombs = false;          // respawn anchor (overworld and End)
+    public boolean bedBombs = false;             // beds (Nether and End)
 
     // Movement / survival extras
     public boolean recordReplays = true;         // record fights for the replay viewer

@@ -92,6 +92,8 @@ public final class ElytraMace {
             }
             case DIVE -> {
                 if (p.isOnGround() || p.isTouchingWater() || timer > 120) { st = S.REARM; timer = 0; return false; }
+                // Off target (or the mace not ready): catch the fall instead of betting on the smash.
+                if (cfg.waterClutch && (hd > 3.0 || p.getAttackCooldownProgress(0.5f) < 0.8) && ai.survival.clutch(ai, p, false)) return true;
                 int ms = Inv.bring(ai.mc, Inv::mace, Inv::tier);
                 if (ms >= 0) Inv.select(p, ms);
                 Aim.toward(p, t.getBoundingBox().getCenter(), 70f);

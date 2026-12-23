@@ -17,13 +17,11 @@ public final class Calc {
 
     /** Same as crystalDamage but for where the entity is expected to be (movement prediction). */
     public static double crystalDamageAt(Vec3d crystal, Vec3d entityPos, LivingEntity e) {
-        double d = entityPos.add(0, e.getHeight() * 0.5, 0).distanceTo(crystal) / 12.0;
-        if (d > 1) return 0;
-        double impact = 1 - d;
-        double dmg = (impact * impact + impact) / 2.0 * 7.0 * 12.0 + 1.0;
-        dmg *= 1.5;
-        dmg *= 1.0 - Math.min(20.0, e.getArmor()) / 25.0;
-        return dmg;
+        return explosionDamageAt(crystal, entityPos, e, 6);
+    }
+
+    public static double explosionDamageAt(Vec3d center, Vec3d entityPos, LivingEntity e, double power) {
+        return Rules.explosionDamage(entityPos.add(0, e.getHeight() * 0.5, 0).distanceTo(center), power, e.getArmor());
     }
 
     public static double clamp(double v, double lo, double hi) { return Math.max(lo, Math.min(hi, v)); }

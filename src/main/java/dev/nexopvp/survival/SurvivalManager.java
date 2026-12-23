@@ -114,8 +114,7 @@ public final class SurvivalManager {
     public boolean budgetOk() {
         var p = MinecraftClient.getInstance().player;
         if (p == null) return false;
-        double expected = recentDps() * 1.8 * 1.25;
-        return p.getHealth() + p.getAbsorptionAmount() - expected >= 6 && !recentlyHit(10);
+        return dev.nexopvp.utils.Rules.canAffordToEat(p.getHealth() + p.getAbsorptionAmount(), recentDps(), recentlyHit(10));
     }
 
     private boolean hasInstant() {
@@ -158,7 +157,7 @@ public final class SurvivalManager {
         if (potionCd > 0) potionCd--;
         if (clutchCd > 0) clutchCd--;
 
-        if (cfg.waterClutch && using.isEmpty() && clutch(ai, p)) return true;
+        if (cfg.waterClutch && using.isEmpty() && clutch(ai, p, ai.target != null && ai.combat.active == dev.nexopvp.combat.CombatStyle.MACE)) return true;
 
         // 0. Eating / drinking in progress.
         if (!using.isEmpty()) {
@@ -326,7 +325,8 @@ public final class SurvivalManager {
         return 99;
     }
 
-    private boolean clutch(AiController ai, ClientPlayerEntity p) {
+    /** Also used by the elytra dive, where a miss must still be caught. */
+    public boolean clutch(AiController ai, ClientPlayerEntity p, boolean diving) {
         if (p.isOnGround() || p.isTouchingWater() || p.isGliding() || p.getAbilities().flying || ai.mc.world == null) return false;
         double vy = p.getVelocity().y;
         if (vy > -0.55) return false;
@@ -334,7 +334,6 @@ public final class SurvivalManager {
         double gh = groundDist(ai.mc.world, p, water);
         if (water[0] || gh > 40) return false;
         double dmg = Math.max(0, p.fallDistance + gh - 3) * Inv.fallFactor(p);
-        boolean diving = ai.target != null && ai.combat.active == dev.nexopvp.combat.CombatStyle.MACE;
         if (diving ? dmg < p.getHealth() - 3 : (dmg < 4 && dmg < p.getHealth() - 2)) return false; // survivable: water would also waste a mace smash
         boolean bucket = Inv.has(p, st -> Inv.is(st, "water_bucket"));
         boolean wind = Inv.has(p, st -> Inv.is(st, "wind_charge"));
@@ -431,12 +430,12 @@ public final class SurvivalManager {
             if (i == 1 && Inv.is(worn, "elytra")) continue; // elytra is worn on purpose
             final String suf = suffix[i];
             int bestIdx = -1;
-            double bestScore = worn.isEmpty() ? -1 : armorScore(worn) + 60; // anything fills an empty slot; upgrades need a clear margin
+            double bestScore = -1;
             for (int k = 0; k < 36; k++) {
                 ItemStack st = p.getInventory().getStack(k);
                 if (st.isEmpty() || !Inv.id(st).endsWith(suf)) continue;
                 double sc = armorScore(st);
-                if (sc > bestScore) { bestScore = sc; bestIdx = k; }
+                if (sc > bestScore && dev.nexopvp.utils.Rules.armorUpgrade(worn.isEmpty(), armorScore(worn), sc)) { bestScore = sc; bestIdx = k; }
             }
             if (bestIdx < 0) continue;
             int sync = p.playerScreenHandler.syncId;

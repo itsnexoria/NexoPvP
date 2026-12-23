@@ -9,6 +9,7 @@ import dev.nexopvp.config.ConfigManager;
 import dev.nexopvp.targeting.MotionTracker;
 import dev.nexopvp.targeting.TargetSelector;
 import dev.nexopvp.utils.Inv;
+import dev.nexopvp.utils.Rules;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 
@@ -43,7 +44,7 @@ public final class EncounterTracker {
         if (target == null || !target.isAlive() || target.isRemoved()) {
             if (cur != null) {
                 // isAlive() is also false when they merely leave render distance or log out, so check health.
-                if (tgt != null && tgt.getHealth() <= 0) end(Encounter.Outcome.WIN, learn);
+                if (tgt != null && Rules.killed(tgt.getHealth())) end(Encounter.Outcome.WIN, learn);
                 else if (++lostContact > 300) end(Encounter.Outcome.DRAW, learn);
             }
             return;
@@ -57,7 +58,7 @@ public final class EncounterTracker {
             start(ai, me, target);
         } else if (target != tgt) {
             // The selector can switch away on the very tick the old target dies.
-            end(tgt.getHealth() <= 0 ? Encounter.Outcome.WIN : Encounter.Outcome.DRAW, learn);
+            end(Rules.killed(tgt.getHealth()) ? Encounter.Outcome.WIN : Encounter.Outcome.DRAW, learn);
             start(ai, me, target);
         }
 

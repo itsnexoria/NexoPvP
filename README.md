@@ -1,6 +1,6 @@
 # NexoPvP (Fabric 1.21.11, client-side)
 
-Build: `./gradlew build` (wrapper included). Jar: `build/libs/nexopvp-1.0.5.jar`. Test in dev: `./gradlew runClient`.
+Build: `./gradlew build` (wrapper included). Jar: `build/libs/nexopvp-1.0.0.jar`. Test in dev: `./gradlew runClient`.
 
 Keys: F6 opens the control panel, F7 toggles the AI (both rebindable in Controls > NexoPvP).
 
@@ -14,7 +14,7 @@ Pathfinding: bounded A* (`movement/PathSearch.java`, Minecraft-free core, tested
 Spear: jab plus hold-to-charge run-ups; reach/timings are best-effort constants at the top of SpearStrategy.
 Practice: Practice tab, sparring partners only, round pauses, forced style exploration, separate stats.
 
-Not implemented: swimming/ladder/parkour routes in pathfinding, spear Lunge enchantment handling.
+Pathfinding covers swimming, ladders/vines and one-block jumps.
 
 ## Added in this version
 - **Inventory adaptation**: `Loadout` scans gear every second; style scores, aggression and retreat use what is actually carried.
@@ -28,4 +28,4 @@ Not implemented: swimming/ladder/parkour routes in pathfinding, spear Lunge ench
 
 - **Tactics**: bow harassment at 12-40 blocks, totem-pop exploitation.
 
-Not verified against Minecraft by the author's sandbox; simulator priors are assumptions; no anchor/bed bombs; Lunge enchant not handled.
+Not verified against Minecraft by the author's sandbox; simulator priors are assumptions; anchor/bed bombs are off by default.

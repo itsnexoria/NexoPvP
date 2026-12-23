@@ -84,7 +84,7 @@ class PathSearchTest {
     }
 
     @Test void dropsIntoAndClimbsOutOfTrench() {
-        W w = new W(); w.carve(4, 0, -30, 4, 0, 30); w.box(4, -1, -30, 4, -1, 30);
+        W w = new W(); w.carve(4, 0, -30, 5, 0, 30); w.box(4, -1, -30, 5, -1, 30); // two wide: too far to jump
         var p = PathSearch.find(w, S, new BlockPos(10, 1, 0), 900);
         assertEquals(new BlockPos(10, 1, 0), last(p));
         assertLegal(w, p);
@@ -102,5 +102,37 @@ class PathSearchTest {
         for (int i = 0; i < 20; i++) PathSearch.find(w, S, new BlockPos(15, 1, i - 10), 2000);
         double ms = (System.nanoTime() - t0) / 1e6 / 20;
         assertTrue(ms < 25, "too slow: " + ms + " ms");
+    }
+
+    @Test void jumpsAOneBlockGap() {
+        W w = new W(); w.carve(5, 0, -30, 5, 0, 30);
+        var p = PathSearch.find(w, S, new BlockPos(10, 1, 0), 900);
+        assertEquals(new BlockPos(10, 1, 0), last(p));
+        assertFalse(p.stream().anyMatch(b -> b.getX() == 5), "should leap over, not enter");
+    }
+
+    @Test void neverJumpsOverLava() {
+        W w = new W() { @Override public boolean deadly(BlockPos p) { return lava.contains(p); } };
+        w.carve(5, 0, -30, 5, 0, 30);
+        for (int z = -30; z <= 30; z++) w.lava.add(new BlockPos(5, -1, z));
+        var p = PathSearch.find(w, S, new BlockPos(10, 1, 0), 900);
+        assertTrue(p.isEmpty() || last(p).getX() < 5);
+    }
+
+    @Test void climbsALadder() {
+        W w = new W() {
+            @Override public boolean climbable(BlockPos p) { return p.getX() == 4 && p.getZ() == 0 && p.getY() >= 1 && p.getY() <= 4; }
+        };
+        w.box(5, 1, -30, 12, 4, 30);
+        var p = PathSearch.find(w, S, new BlockPos(8, 5, 0), 2000);
+        assertEquals(new BlockPos(8, 5, 0), last(p));
+    }
+
+    @Test void swimsUpToTheSurface() {
+        W w = new W() {
+            @Override public boolean water(BlockPos p) { return p.getY() >= 1 && p.getY() <= 4 && !solid.contains(p); }
+        };
+        var p = PathSearch.find(w, S, new BlockPos(0, 4, 0), 900);
+        assertEquals(new BlockPos(0, 4, 0), last(p));
     }
 }

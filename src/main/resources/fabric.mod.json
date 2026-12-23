@@ -6,6 +6,7 @@
   "description": "NexoPvP: client-side adaptive PvP AI with persistent learning and an optional LLM strategist. F6 opens the control panel, F7 toggles the AI.",
   "authors": ["Server Owner"],
   "license": "MIT",
+  "icon": "assets/nexopvp/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": ["dev.nexopvp.client.NexoPvPClient"]

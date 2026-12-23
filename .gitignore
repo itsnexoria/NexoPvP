@@ -5,4 +5,3 @@ run/
 *.iml
 .vscode/
 *.class
-logs/

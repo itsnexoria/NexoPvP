@@ -44,6 +44,7 @@ public final class EventHandler {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             ai.deactivate();
             MemoryStore.save();
+            MemoryStore.flush();
             ConfigManager.save();
         });
     }

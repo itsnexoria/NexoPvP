@@ -19,7 +19,15 @@ public final class Pathfinder {
         @Override public boolean passable(BlockPos p) {
             if (w.getFluidState(p).isIn(FluidTags.LAVA)) return false;
             if (MovementController.dangerous(w, p)) return false;
+            if (climbable(p)) return true; // ladders have a thin collision box
             return w.getBlockState(p).getCollisionShape(w, p).isEmpty();
+        }
+        @Override public boolean climbable(BlockPos p) {
+            String id = net.minecraft.registry.Registries.BLOCK.getId(w.getBlockState(p).getBlock()).getPath();
+            return id.equals("ladder") || id.equals("scaffolding") || id.endsWith("vine") || id.endsWith("vines") || id.endsWith("vines_plant");
+        }
+        @Override public boolean deadly(BlockPos p) {
+            return w.getFluidState(p).isIn(FluidTags.LAVA) || MovementController.dangerous(w, p);
         }
         @Override public boolean water(BlockPos p) { return !w.getFluidState(p).isEmpty(); }
         @Override public boolean solidFloor(BlockPos f) {

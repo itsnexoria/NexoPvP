@@ -32,6 +32,8 @@ public final class PathSearch {
         boolean passable(BlockPos p);    // feet/head cell: no collision, no lava, no hazard
         boolean water(BlockPos p);       // cell contains water (swimmable)
         boolean solidFloor(BlockPos p);  // full-height, safe block to stand on
+        default boolean climbable(BlockPos p) { return false; }  // ladder, vine, scaffolding
+        default boolean deadly(BlockPos p) { return false; }     // never jump over this (lava, fire)
     }
 
     private PathSearch() {}
@@ -77,15 +79,14 @@ public final class PathSearch {
                         if (!passable(w, land)) break;
                     }
                 }
-                if (next == null) continue;
-                if (w.water(next)) cost += 1.5;                  // swimming is slow
-
-                double g = cur.g + cost;
-                N old = all.get(next.asLong());
-                if (old != null && old.g <= g) continue;
-                N nn = new N(next, cur, g, h(next, e));
-                all.put(nn.key, nn);
-                open.add(nn);
+                if (next != null) relax(w, open, all, cur, next, cost, e);
+                if (!diag && canJumpGap(w, cur.pos, d)) relax(w, open, all, cur, cur.pos.add(2 * d[0], 0, 2 * d[1]), 3.5, e);
+            }
+            // Swimming and ladders: straight up or down.
+            if (w.water(cur.pos) || w.climbable(cur.pos) || w.climbable(cur.pos.down())) {
+                for (BlockPos v : new BlockPos[]{cur.pos.up(), cur.pos.down()}) {
+                    if (standable(w, v)) relax(w, open, all, cur, v, 1.2, e);
+                }
             }
         }
 
@@ -93,6 +94,26 @@ public final class PathSearch {
         for (N n = best; n != null && n.parent != null; n = n.parent) out.add(n.pos);
         Collections.reverse(out);
         return out;
+    }
+
+    private static void relax(Grid w, PriorityQueue<N> open, Map<Long, N> all, N cur, BlockPos next, double cost, BlockPos goal) {
+        if (w.water(next)) cost += 1.5; // swimming is slow
+        double g = cur.g + cost;
+        N old = all.get(next.asLong());
+        if (old != null && old.g <= g) return;
+        N nn = new N(next, cur, g, h(next, goal));
+        all.put(nn.key, nn);
+        open.add(nn);
+    }
+
+    /** A one-block gap, same height, with headroom and nothing deadly underneath. */
+    private static boolean canJumpGap(Grid w, BlockPos from, int[] d) {
+        BlockPos gap = from.add(d[0], 0, d[1]);
+        if (!w.solidFloor(from.down()) || w.water(from) || w.water(gap) || w.solidFloor(gap.down())) return false;
+        if (!passable(w, from.up(2)) || !passable(w, gap) || !passable(w, gap.up()) || !passable(w, gap.up(2))) return false;
+        for (int k = 0; k <= 4; k++) if (w.deadly(gap.down(k))) return false;
+        BlockPos land = from.add(2 * d[0], 0, 2 * d[1]);
+        return standable(w, land) && passable(w, land.up(2));
     }
 
     private static double h(BlockPos a, BlockPos b) {
@@ -111,7 +132,7 @@ public final class PathSearch {
 
     static boolean standable(Grid w, BlockPos p) {
         if (!w.passable(p) || !w.passable(p.up())) return false;
-        return w.water(p) || w.solidFloor(p.down());
+        return w.water(p) || w.climbable(p) || w.climbable(p.down()) || w.solidFloor(p.down());
     }
 
     static boolean passable(Grid w, BlockPos p) { return w.passable(p); }

@@ -144,7 +144,7 @@ public final class Ui {
             int bg = sel ? mix(CARD, accent(), 0.22f) : hov ? CARD_HOVER : SIDEBAR;
             rrect(g, getX(), getY(), getWidth(), getHeight(), bg);
             if (sel) g.fill(getX(), getY() + 4, getX() + 2, getY() + getHeight() - 4, accent());
-            text(g, title, getX() + 10, getY() + 8, sel ? TEXT : DIM);
+            text(g, title, getX() + 10, getY() + (getHeight() - 8) / 2, sel ? TEXT : DIM);
         }
     }
 

@@ -29,7 +29,7 @@ import net.minecraft.world.RaycastContext;
  * Behaviours: approach, hold range, retreat (face away + sprint + hop), pursue, strafe with
  * randomised + profile-aware timing, hazard avoidance (lava/fire/cactus/void drops are checked
  * ahead of every pressed direction), corner detection with escape toward open space, and stuck recovery.
- * There is no A* pathfinding: movement is local steering toward/away from the target.
+ * When the straight line is blocked, it follows the A* route from Pathfinder.
  */
 public final class MovementController {
     public enum Intent { NONE, CLOSE, HOLD_RANGE, RETREAT, PURSUE }
@@ -106,14 +106,28 @@ public final class MovementController {
 
         // Pathfinding: when the straight line to the target is blocked (or it is far above/below us),
         // follow an A* route instead of walking into the wall.
-        boolean pathable = cfg.usePathfinding && (in == Intent.CLOSE || in == Intent.PURSUE) && hd > 2.5;
+        boolean pathable = cfg.usePathfinding && (in == Intent.CLOSE || in == Intent.PURSUE) && (hd > 2.5 || Math.abs(to.y) > 1.8);
         BlockPos wp = pathable ? nextWaypoint(p, t, w, cfg, to) : null;
         if (!pathable) path = List.of();
         boolean pathing = wp != null;
+        boolean leap = false;
         if (pathing) {
-            Aim.stepTo(p, Aim.yawTo(p.getEntityPos(), new Vec3d(wp.getX() + 0.5, p.getY(), wp.getZ() + 0.5)), p.getPitch(), 45f);
-            fwd = true; back = false; sprint = hd > 4;
-            if (p.isOnGround() && wp.getY() > p.getY() + 0.5) jump = true;   // step/jump up to the next waypoint
+            double wx = wp.getX() + 0.5 - p.getX(), wz = wp.getZ() + 0.5 - p.getZ();
+            boolean above = Math.hypot(wx, wz) < 0.3; // waypoint straight up or down (ladder, water column)
+            if (!above) Aim.stepTo(p, Aim.yawTo(p.getEntityPos(), new Vec3d(wp.getX() + 0.5, p.getY(), wp.getZ() + 0.5)), p.getPitch(), 45f);
+            fwd = !above; back = false; sprint = hd > 4; jump = fj;
+            BlockPos from = pathIdx > 0 ? path.get(pathIdx - 1) : pathStart;
+            leap = from != null && Math.abs(wp.getX() - from.getX()) + Math.abs(wp.getZ() - from.getZ()) == 2
+                    && (wp.getX() == from.getX() || wp.getZ() == from.getZ());
+            if (leap) {
+                sprint = false;
+                double progress = (p.getX() - from.getX() - 0.5) * Integer.signum(wp.getX() - from.getX())
+                        + (p.getZ() - from.getZ() - 0.5) * Integer.signum(wp.getZ() - from.getZ());
+                if (p.isOnGround() && progress > 0.2) jump = true;
+            }
+            boolean vertical = p.isClimbing() || p.isTouchingWater();
+            if (!leap && wp.getY() > p.getY() + (vertical ? 0.2 : 0.5) && (vertical || p.isOnGround())) jump = true; // step, climb or swim up
+            if (p.isTouchingWater() && wp.getY() < p.getY() - 0.5) Controls.sneak = true; // dive
         }
 
         // Strafing: randomised period shaped by intensity; flips early if the opponent mirrors us.
@@ -152,12 +166,12 @@ public final class MovementController {
             jump = true; strafeDir = -strafeDir; escapeTicks = 8; stuckTicks = 0;
         }
         if (p.horizontalCollision && p.isOnGround()) jump = true; // auto-step blocks
-        if (p.isTouchingWater() || p.isInLava()) jump = true;
+        if ((p.isTouchingWater() && !(pathing && Controls.sneak)) || p.isInLava()) jump = true;
 
         // Hazard filter: never press a direction that leads into lava/fire/void.
         if (cfg.avoidHazards) {
             float yaw = p.getYaw();
-            if (fwd && !safeDir(p, w, yaw)) { fwd = false; sprint = false; }
+            if (fwd && !leap && !safeDir(p, w, yaw)) { fwd = false; sprint = false; }
             if (back && !safeDir(p, w, yaw + 180f)) back = false;
             if (left && !safeDir(p, w, yaw - 90f)) { left = false; if (safeDir(p, w, yaw + 90f)) { right = true; strafeDir = -1; } }
             if (right && !safeDir(p, w, yaw + 90f)) { right = false; if (safeDir(p, w, yaw - 90f)) { left = true; strafeDir = 1; } }
@@ -187,7 +201,7 @@ public final class MovementController {
     private List<BlockPos> path = List.of();
     private int pathIdx, pathAge, pathCooldown, losTick;
     private boolean losClear = true;
-    private BlockPos pathGoal;
+    private BlockPos pathGoal, pathStart;
 
     public int pathRemaining() { return Math.max(0, path.size() - pathIdx); }
 
@@ -204,7 +218,9 @@ public final class MovementController {
 
         pathAge++; pathCooldown--;
         boolean goalMoved = pathGoal == null || pathGoal.getSquaredDistance(t.getBlockPos()) > 9;
-        if ((path.isEmpty() || pathIdx >= path.size() || pathAge > 20 || goalMoved) && pathCooldown <= 0) {
+        if ((path.isEmpty() || pathIdx >= path.size() || pathAge > 20 || goalMoved) && pathCooldown <= 0
+                && (p.isOnGround() || p.isTouchingWater() || p.isClimbing())) { // not mid-jump over a gap
+            pathStart = p.getBlockPos();
             path = Pathfinder.find(w, p.getBlockPos(), t.getBlockPos(), cfg.pathNodeBudget);
             pathIdx = 0; pathAge = 0; pathGoal = t.getBlockPos();
             pathCooldown = path.isEmpty() ? 20 : 10; // throttle searches
@@ -212,7 +228,8 @@ public final class MovementController {
         while (pathIdx < path.size()) {
             BlockPos wp = path.get(pathIdx);
             double dx = wp.getX() + 0.5 - p.getX(), dz = wp.getZ() + 0.5 - p.getZ();
-            if (Math.hypot(dx, dz) < 0.6 && Math.abs(wp.getY() - p.getY()) < 1.3) pathIdx++;
+            double dyMax = p.isClimbing() || p.isTouchingWater() ? 0.6 : 1.3;
+            if (Math.hypot(dx, dz) < 0.6 && Math.abs(wp.getY() - p.getY()) < dyMax) pathIdx++;
             else return wp;
         }
         return null;
