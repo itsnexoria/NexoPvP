@@ -30,11 +30,11 @@ import java.util.List;
  *   3. Otherwise place obsidian next to the target to create a base.
  *   4. Otherwise (nothing to do for 20 ticks) hand over to melee.
  * Every explosion is pre-checked with Calc.crystalDamage (conservative worst case), and the AI
- * refuses trades that could kill it unless a totem is in the off-hand.
+ * refuses any blast that would cost more than 4 hearts or leave it nearly dead.
  */
 public final class CrystalStrategy implements CombatStrategy {
     private static final double REACH = 4.3;
-    private int lastAct = -10, idle;
+    private int lastAct = -10, lastObsidian = -20, idle;
 
     @Override public CombatStyle style() { return CombatStyle.CRYSTAL; }
     @Override public double offensiveness() { return 0.7; }
@@ -47,8 +47,8 @@ public final class CrystalStrategy implements CombatStrategy {
 
     @Override
     public double suitability(Situation s, OpponentProfile p) {
-        if (!s.tOnGround || s.tInWater) return 0.05;
-        double v = 0.30;
+        if (s.tInWater) return 0.05;
+        double v = s.tOnGround ? 0.30 : 0.20;
         v += s.myHpFrac > 0.6 ? 0.2 : -0.25;
         if (!s.tHasTotem) v += 0.1;
         if (s.tBlocking) v += 0.1;                           // explosions ignore shields
@@ -63,9 +63,9 @@ public final class CrystalStrategy implements CombatStrategy {
         PlayerEntity t = c.target;
         ClientWorld w = c.mc.world;
         c.move.want(MovementController.Intent.HOLD_RANGE, 4.2);
-        if (c.tick - lastAct < 2) return;
+        if (c.tick - lastAct < c.cfg.crystalDelay) return;
 
-        double budget = c.s.myHp - 5.0 + (p.getOffHandStack().isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING) ? 12 : 0);
+        double budget = Math.min(8.0, c.s.myHp - 5.0); // never trade our own totem, or most of a health bar, for one blast
 
         // 1. Break
         List<EndCrystalEntity> crystals = w.getEntitiesByClass(EndCrystalEntity.class, t.getBoundingBox().expand(6), e -> true);
@@ -84,6 +84,16 @@ public final class CrystalStrategy implements CombatStrategy {
                 lastAct = c.tick; idle = 0; c.ai.tracker.noteAttack();
             }
             return;
+        }
+
+        // Hit crystal: knock them up with a charged sword hit, then crystal them while airborne.
+        if (c.s.tOnGround && c.s.reach <= 3.0 && c.ready(0.95)) {
+            int sword = Inv.bring(c.mc, Inv::swordOrAxe, Inv::tier);
+            if (sword >= 0) {
+                Inv.select(p, sword);
+                Aim.toward(p, c.aimPoint(), 90f);
+                if (Aim.error(p, c.aimPoint()) < 14) { c.attack(); lastAct = c.tick; idle = 0; return; }
+            }
         }
 
         // 2. Place crystal
@@ -105,7 +115,7 @@ public final class CrystalStrategy implements CombatStrategy {
 
         // 3. Place obsidian
         BlockPos floor = findObsidianSpot(c, w);
-        if (floor != null) {
+        if (floor != null && c.tick - lastObsidian >= c.cfg.obsidianDelay) { // one base at a time
             int ob = Inv.bring(c.mc, s -> Inv.is(s, "obsidian"), s -> 0);
             if (ob >= 0) {
                 Inv.select(p, ob);
@@ -114,7 +124,7 @@ public final class CrystalStrategy implements CombatStrategy {
                 if (Aim.error(p, face) < 12) {
                     c.mc.interactionManager.interactBlock(p, Hand.MAIN_HAND, new BlockHitResult(face, Direction.UP, floor, false));
                     p.swingHand(Hand.MAIN_HAND);
-                    lastAct = c.tick; idle = 0;
+                    lastAct = lastObsidian = c.tick; idle = 0;
                 }
                 return;
             }
@@ -138,7 +148,7 @@ public final class CrystalStrategy implements CombatStrategy {
         // Evaluate the blast where the target will be in ~3 ticks, and prize a lethal one.
         Vec3d tPos = t.getEntityPos().add(c.motion.predictedVelocity(p, t).multiply(3));
         double bestScore = 2.0; // minimum worthwhile net damage
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = -1; dy <= 0; dy++) {
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = -3; dy <= 0; dy++) { // lower bases catch a floating target
             BlockPos b = tb.add(dx, dy, dz);
             var st = w.getBlockState(b);
             if (!st.isOf(Blocks.OBSIDIAN) && !st.isOf(Blocks.BEDROCK)) continue;
@@ -165,6 +175,7 @@ public final class CrystalStrategy implements CombatStrategy {
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
             if (dx == 0 && dz == 0) continue;
             BlockPos floor = tb.add(dx, -1, dz);
+            for (int k = 0; k < 3 && w.getBlockState(floor).getCollisionShape(w, floor).isEmpty(); k++) floor = floor.down();
             if (w.getBlockState(floor).getCollisionShape(w, floor).isEmpty()) continue;
             BlockPos at = floor.up();
             if (!w.getBlockState(at).isAir() || !w.getBlockState(at.up()).isAir() || !w.getBlockState(at.up(2)).isAir()) continue;

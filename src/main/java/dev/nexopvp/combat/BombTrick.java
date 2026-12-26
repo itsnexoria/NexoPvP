@@ -18,17 +18,25 @@ import net.minecraft.world.World;
  * The next step is read from the world each time, so a failed click is simply retried.
  */
 public final class BombTrick {
-    private int cd;
+    private int cd, pendingTicks;
+    private BlockPos pending; // placed but not yet detonated: we own the tick until it is
 
     public boolean tick(CombatContext c) {
-        if (cd > 0) { cd--; return false; }
+        if (pending != null && ++pendingTicks > 30) pending = null;
+        if (cd > 0) { cd--; return pending != null; }
         var w = c.mc.world;
-        if (w == null || c.s.dist < 3.0 || c.s.dist > 6.0) return false;
+        if (w == null || pending == null && (c.s.dist < 3.0 || c.s.dist > 6.0)) return false;
         var dim = w.getRegistryKey();
         boolean anchor = c.cfg.anchorBombs && dim != World.NETHER
                 && (Inv.has(c.me, s -> Inv.is(s, "respawn_anchor")) && Inv.has(c.me, s -> Inv.is(s, "glowstone")));
         boolean bed = !anchor && c.cfg.bedBombs && (dim == World.NETHER || dim == World.END) && Inv.has(c.me, BombTrick::bedItem);
-        if (!anchor && !bed) return false;
+        if (!anchor && !bed) { pending = null; return false; }
+        if (pending != null) {
+            String id = Registries.BLOCK.getId(w.getBlockState(pending).getBlock()).getPath();
+            if (anchor ? !id.equals("respawn_anchor") : !id.endsWith("_bed")) return true; // server has not confirmed it yet
+            if (!reachable(c, Vec3d.ofCenter(pending)) || !worthIt(c, Vec3d.ofCenter(pending))) { pending = null; return false; }
+            return detonate(c, anchor, pending);
+        }
 
         BlockPos tb = c.target.getBlockPos();
         BlockPos placed = null, floor = null;
@@ -41,16 +49,25 @@ public final class BombTrick {
                     && !w.getBlockState(q.down()).getCollisionShape(w, q.down()).isEmpty()) floor = q.down();
         }
 
-        if (placed != null) {
-            if (anchor && w.getBlockState(placed).get(RespawnAnchorBlock.CHARGES) == 0) {
-                return click(c, s -> Inv.is(s, "glowstone"), s -> 0, placed, Vec3d.ofCenter(placed), 4);
-            }
-            // Detonate. Anything but glowstone sets an anchor off; a weapon doubles as the follow-up.
-            return click(c, s -> !Inv.is(s, "glowstone"), s -> Inv.meleeWeapon(s) ? 1 : 0, placed, Vec3d.ofCenter(placed), 100);
-        }
+        if (placed != null) return detonate(c, anchor, placed);
         if (floor == null) return false;
         Vec3d top = new Vec3d(floor.getX() + 0.5, floor.getY() + 1.0, floor.getZ() + 0.5);
-        return click(c, anchor ? s -> Inv.is(s, "respawn_anchor") : BombTrick::bedItem, s -> 0, floor, top, 6);
+        if (!click(c, anchor ? s -> Inv.is(s, "respawn_anchor") : BombTrick::bedItem, s -> 0, floor, top, c.cfg.anchorDelay)) return false;
+        pending = floor.up(); pendingTicks = 0;
+        return true;
+    }
+
+    /** Charge an empty anchor first; then set it (or the bed) off. */
+    private boolean detonate(CombatContext c, boolean anchor, BlockPos at) {
+        pending = at;
+        if (anchor && c.mc.world.getBlockState(at).get(RespawnAnchorBlock.CHARGES) == 0) {
+            pendingTicks = 0;
+            return click(c, s -> Inv.is(s, "glowstone"), s -> 0, at, Vec3d.ofCenter(at), c.cfg.anchorDelay);
+        }
+        // Anything but glowstone sets an anchor off; a weapon doubles as the follow-up.
+        boolean done = click(c, s -> !Inv.is(s, "glowstone"), s -> Inv.meleeWeapon(s) ? 1 : 0, at, Vec3d.ofCenter(at), 60);
+        if (done) pending = null;
+        return done;
     }
 
     private static boolean bedItem(ItemStack s) { return Inv.id(s).endsWith("_bed"); }
@@ -61,7 +78,7 @@ public final class BombTrick {
     private static boolean worthIt(CombatContext c, Vec3d at) {
         double mine = Calc.explosionDamageAt(at, c.me.getEntityPos(), c.me, 5);
         double theirs = Calc.explosionDamageAt(at, c.target.getEntityPos(), c.target, 5);
-        double budget = c.s.myHp - 5 + (c.me.getOffHandStack().isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING) ? 12 : 0);
+        double budget = Math.min(8.0, c.s.myHp - 5);
         return mine < budget && theirs >= 6 && theirs > mine;
     }
 

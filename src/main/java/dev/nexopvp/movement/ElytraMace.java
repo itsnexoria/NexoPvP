@@ -22,7 +22,7 @@ import net.minecraft.util.math.Vec3d;
  * Needs: worn elytra, 2+ fireworks, a mace and a chestplate in the inventory.
  */
 public final class ElytraMace {
-    private enum S { IDLE, CLIMB, GLIDE, DIVE, REARM }
+    private enum S { IDLE, CLIMB, GLIDE, DIVE, STAB, REARM }
     private S st = S.IDLE;
     private int cd, boostCd, timer;
 
@@ -62,10 +62,12 @@ public final class ElytraMace {
         double hd = Math.hypot(tp.x - p.getX(), tp.z - p.getZ());
         float yaw = Aim.yawTo(p.getEntityPos(), tp);
 
+        boolean spear = ai.combat.active == dev.nexopvp.combat.CombatStyle.SPEAR && cfg.spearCharge && Inv.has(p, Inv::spear);
+
         switch (st) {
             case IDLE -> {
                 if (cd == 0 && p.isGliding() && kit.elytraWorn && kit.fireworks >= 2 && p.getHealth() > 10
-                        && hd < 70 && Inv.has(p, Inv::mace) && Inv.has(p, ElytraMace::chestplate)) {
+                        && hd < 70 && (spear || Inv.has(p, Inv::mace) && Inv.has(p, ElytraMace::chestplate))) {
                     st = S.CLIMB; timer = 0;
                 }
                 return false;
@@ -82,6 +84,7 @@ public final class ElytraMace {
                 if (p.getY() < tp.y + 12) { st = S.CLIMB; timer = 0; return true; }
                 Aim.stepTo(p, yaw, 4f, 25f);
                 if (p.getVelocity().length() < 0.7) boost(ai, p);
+                if (spear) { if (hd < 30) { st = S.STAB; timer = 0; } return true; }
                 if (hd < 9) {
                     int slot = Inv.bring(ai.mc, ElytraMace::chestplate, s -> 0);
                     if (slot < 0) { st = S.IDLE; cd = 100; return false; }
@@ -102,6 +105,16 @@ public final class ElytraMace {
                     ai.mc.interactionManager.attackEntity(p, t);
                     p.swingHand(Hand.MAIN_HAND);
                 }
+                return true;
+            }
+            case STAB -> {
+                if (!p.isGliding()) { st = S.IDLE; cd = 100; return false; }
+                int sp = Inv.bring(ai.mc, Inv::spear, Inv::tier);
+                if (sp >= 0) Inv.select(p, sp);
+                Aim.toward(p, t.getBoundingBox().getCenter(), 25f);
+                // Pull out before we fly into the target or the ground, then climb for another pass.
+                if (p.distanceTo(t) < 3.5 || timer > 60 || p.getY() - tp.y < 3 && hd > 4) { st = S.CLIMB; timer = 0; }
+                else Controls.use = true;
                 return true;
             }
             case REARM -> {

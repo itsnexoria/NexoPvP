@@ -376,8 +376,20 @@ public final class AiScreen extends Screen {
         button("Reset tuner", "Forget tuning progress", "Clears the tuner's progress. Your current settings stay as they are.",
                 () -> "Reset", true, () -> { MemoryStore.data().tuner = null; MemoryStore.markDirty(); flash("Tuner reset"); });
         header("Explosives");
+        toggle("Slow-fall opener", "Crystal style", "Shoots a slow-falling arrow, pearls in, then crystals. Needs a bow, the arrow and crystals.", () -> c().slowFallCombo, v -> c().slowFallCombo = v);
         toggle("Anchor bombs", "Overworld and End", "Places, charges and detonates a respawn anchor near the target when it hurts them more than you. Needs anchors and glowstone. Destroys terrain.", () -> c().anchorBombs, v -> c().anchorBombs = v);
         toggle("Bed bombs", "Nether and End", "Places and detonates a bed near the target when it hurts them more than you. Destroys terrain.", () -> c().bedBombs, v -> c().bedBombs = v);
+        toggle("Pearl wind boost", "Spear and mace", "Throws a pearl up, wind charges it and comes down with the spear or mace. Needs pearls, wind charges and a water bucket, with water clutch on.", () -> c().pearlWindBoost, v -> c().pearlWindBoost = v);
+        toggle("Lava combo", "Needs lava bucket", "Pours lava at their feet after a hit and scoops it back. Burns terrain and items.", () -> c().useLava, v -> c().useLava = v);
+        header("Timing");
+        slider("Pearl to wind charge", "Pearl boost", "Gap between throwing the pearl and the wind charge.", "ticks", 0, 5, 1, c().pearlWindDelay, v -> c().pearlWindDelay = v.intValue());
+        slider("W-tap longest hold", "After a hit", "Most ticks forward stays released when they are not knocked back.", "ticks", 2, 12, 1, c().wtapMaxTicks, v -> c().wtapMaxTicks = v.intValue());
+        slider("Crystal delay", "Place and break", "Ticks between crystal actions.", "ticks", 1, 10, 1, c().crystalDelay, v -> c().crystalDelay = v.intValue());
+        slider("Obsidian delay", "Between bases", "Ticks before placing another obsidian.", "ticks", 2, 20, 1, c().obsidianDelay, v -> c().obsidianDelay = v.intValue());
+        slider("Anchor step delay", "Place, charge, detonate", "Ticks between anchor or bed clicks.", "ticks", 1, 10, 1, c().anchorDelay, v -> c().anchorDelay = v.intValue());
+        slider("Spear cooldown", "Between charges", "Ticks before the next spear charge.", "ticks", 10, 100, 1, c().spearCooldown, v -> c().spearCooldown = v.intValue());
+        slider("Heal delay", "Between heals", "Ticks to wait after eating or drinking.", "ticks", 2, 40, 1, c().healDelay, v -> c().healDelay = v.intValue());
+        slider("Slow-fall repeat", "Opener cooldown", "Seconds before the slow-fall opener runs again.", "s", 5, 30, 1, c().slowFallCooldownSec, v -> c().slowFallCooldownSec = v.intValue());
         header("Advanced learning");
         toggle("Reinforcement learning", "Value of each style across all opponents",
                 "Trains a small action-value model after every fight. It adds a learned term to the style choice, so lessons carry over to opponents it has never met.",

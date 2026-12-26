@@ -1,11 +1,11 @@
-[06:33:38] [Test worker/ERROR]: Failed to save memory
+[23:21:13] [Test worker/ERROR]: Failed to save memory
 java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem()" because "path" is null
 	at java.base/java.nio.file.Files.provider(Files.java:103)
 	at java.base/java.nio.file.Files.exists(Files.java:2289)
 	at net.fabricmc.loader.impl.FabricLoaderImpl.getConfigDir(FabricLoaderImpl.java:177)
 	at dev.nexopvp.config.ConfigManager.dir(ConfigManager.java:34)
-	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:63)
-	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:119)
+	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:68)
+	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:135)
 	at dev.nexopvp.LearningEngineTest.shortContactIsNotLearnedFrom(LearningEngineTest.java:80)
 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
 	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
@@ -89,14 +89,14 @@ java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem(
 	at org.gradle.process.internal.worker.child.SystemApplicationClassLoaderWorker.call(SystemApplicationClassLoaderWorker.java:72)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.run(GradleWorkerMain.java:69)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)
-[06:33:39] [Test worker/ERROR]: Failed to save memory
+[23:21:13] [Test worker/ERROR]: Failed to save memory
 java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem()" because "path" is null
 	at java.base/java.nio.file.Files.provider(Files.java:103)
 	at java.base/java.nio.file.Files.exists(Files.java:2289)
 	at net.fabricmc.loader.impl.FabricLoaderImpl.getConfigDir(FabricLoaderImpl.java:177)
 	at dev.nexopvp.config.ConfigManager.dir(ConfigManager.java:34)
-	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:63)
-	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:119)
+	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:68)
+	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:135)
 	at dev.nexopvp.LearningEngineTest.postMortemFlagsDyingWithUnusedHealing(LearningEngineTest.java:57)
 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
 	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
@@ -180,14 +180,14 @@ java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem(
 	at org.gradle.process.internal.worker.child.SystemApplicationClassLoaderWorker.call(SystemApplicationClassLoaderWorker.java:72)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.run(GradleWorkerMain.java:69)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)
-[06:33:39] [Test worker/ERROR]: Failed to save memory
+[23:21:13] [Test worker/ERROR]: Failed to save memory
 java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem()" because "path" is null
 	at java.base/java.nio.file.Files.provider(Files.java:103)
 	at java.base/java.nio.file.Files.exists(Files.java:2289)
 	at net.fabricmc.loader.impl.FabricLoaderImpl.getConfigDir(FabricLoaderImpl.java:177)
 	at dev.nexopvp.config.ConfigManager.dir(ConfigManager.java:34)
-	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:63)
-	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:119)
+	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:68)
+	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:135)
 	at dev.nexopvp.LearningEngineTest.simulatorPriorsOnlyAffectUnfamiliarOpponents(LearningEngineTest.java:68)
 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
 	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
@@ -271,14 +271,14 @@ java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem(
 	at org.gradle.process.internal.worker.child.SystemApplicationClassLoaderWorker.call(SystemApplicationClassLoaderWorker.java:72)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.run(GradleWorkerMain.java:69)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)
-[06:33:39] [Test worker/ERROR]: Failed to save memory
+[23:21:13] [Test worker/ERROR]: Failed to save memory
 java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem()" because "path" is null
 	at java.base/java.nio.file.Files.provider(Files.java:103)
 	at java.base/java.nio.file.Files.exists(Files.java:2289)
 	at net.fabricmc.loader.impl.FabricLoaderImpl.getConfigDir(FabricLoaderImpl.java:177)
 	at dev.nexopvp.config.ConfigManager.dir(ConfigManager.java:34)
-	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:63)
-	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:119)
+	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:68)
+	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:135)
 	at dev.nexopvp.LearningEngineTest.biasIsPerOpponent(LearningEngineTest.java:46)
 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
 	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
@@ -362,14 +362,14 @@ java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem(
 	at org.gradle.process.internal.worker.child.SystemApplicationClassLoaderWorker.call(SystemApplicationClassLoaderWorker.java:72)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.run(GradleWorkerMain.java:69)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)
-[06:33:39] [Test worker/ERROR]: Failed to save memory
+[23:21:13] [Test worker/ERROR]: Failed to save memory
 java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem()" because "path" is null
 	at java.base/java.nio.file.Files.provider(Files.java:103)
 	at java.base/java.nio.file.Files.exists(Files.java:2289)
 	at net.fabricmc.loader.impl.FabricLoaderImpl.getConfigDir(FabricLoaderImpl.java:177)
 	at dev.nexopvp.config.ConfigManager.dir(ConfigManager.java:34)
-	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:63)
-	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:119)
+	at dev.nexopvp.ai.memory.MemoryStore.save(MemoryStore.java:68)
+	at dev.nexopvp.ai.memory.MemoryStore.clearAll(MemoryStore.java:135)
 	at dev.nexopvp.LearningEngineTest.adaptsStyleChoiceToWhatWorkedAgainstThisPlayer(LearningEngineTest.java:35)
 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
 	at java.base/java.lang.reflect.Method.invoke(Method.java:565)

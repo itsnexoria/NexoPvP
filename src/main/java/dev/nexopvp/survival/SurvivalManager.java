@@ -80,6 +80,15 @@ public final class SurvivalManager {
         return Inv.count(p, s -> Inv.is(s, "golden_apple") || Inv.is(s, "enchanted_golden_apple") || Inv.healPotion(s));
     }
 
+    public double healThreshold(AiController ai) {
+        AiConfig cfg = ConfigManager.get();
+        return cfg.healBelowPercent / 100.0 + (ai.profile != null && cfg.strategyAdaptation ? ai.profile.healBonus / 100.0 : 0)
+                + (ai.llm.advice() != null ? ai.llm.advice().heal / 100.0 : 0);
+    }
+
+    /** True when the only healing we have takes time to use, so it needs distance first. */
+    public boolean needsRoomToHeal(ClientPlayerEntity p) { return !Inv.has(p, Inv::healPotion) && healItemCount(p) > 0; }
+
     /** Could we start healing right now without being punished for it? */
     public boolean canHealSafely(Situation s) {
         return s != null && s.healItems > 0 && (s.dist > 5.0 || hasInstant() || budgetOk());
@@ -163,7 +172,7 @@ public final class SurvivalManager {
         if (!using.isEmpty()) {
             usingTicks++;
             boolean done = usingTicks > 3 && !p.isUsingItem();
-            if (done || usingTicks > 70) { using = ""; usingTicks = 0; healCd = 8; Controls.use = false; return false; }
+            if (done || usingTicks > 70) { using = ""; usingTicks = 0; healCd = cfg.healDelay; Controls.use = false; return false; }
             Controls.use = true;
             return true;
         }
@@ -178,8 +187,7 @@ public final class SurvivalManager {
         // 2/3. Combat-time decisions need a target.
         if (t != null && s != null) {
             double frac = s.myHpFrac;
-            double threshold = cfg.healBelowPercent / 100.0 + (prof != null && cfg.strategyAdaptation ? prof.healBonus / 100.0 : 0)
-                    + (ai.llm.advice() != null ? ai.llm.advice().heal / 100.0 : 0);
+            double threshold = healThreshold(ai);
 
             double theirFrac = (t.getHealth() + t.getAbsorptionAmount()) / t.getMaxHealth();
             // Finish them instead of eating when they are nearly dead, or when we are clearly winning the damage race.
@@ -203,7 +211,8 @@ public final class SurvivalManager {
             if (cfg.autoPearl && pearlCd == 0 && Inv.has(p, st -> Inv.is(st, "ender_pearl"))) {
                 // Escape: low HP, enemy close, nothing instant to heal with.
                 boolean trapped = ai.move.cornered && frac < 0.5 && s.dist < 5;   // cornered and losing: get out
-                if (((frac < 0.38 && s.dist < 7 && !Inv.has(p, Inv::healPotion)) || trapped || (s.others >= 2 && frac < 0.45 && s.dist < 8)) && pearlSafe(p)) {
+                if (((frac < 0.38 && s.dist < 7 && !Inv.has(p, Inv::healPotion)) || trapped || (ai.cantShake && !Inv.has(p, Inv::healPotion))
+                            || (s.others >= 2 && frac < 0.45 && s.dist < 8)) && pearlSafe(p)) {
                     if (throwPearlAway(ai, p, t)) return true;
                 }
                 // Chase: healthy and the target is running far away.

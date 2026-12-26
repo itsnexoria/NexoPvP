@@ -28,13 +28,15 @@ public final class SpearStrategy extends MeleeStrategy {
     private static final double JAB_REACH = 4.5;
     private static final double JAB_HOLD = 3.9;      // sit just outside sword reach
     private static final double CHARGE_MIN = 6.0, CHARGE_MAX = 14.0;
-    private static final int CHARGE_MAX_TICKS = 40, COOLDOWN_TICKS = 45, RECOVER_TICKS = 25;
+    private static final int CHARGE_MAX_TICKS = 40, RECOVER_TICKS = 25;
 
-    private boolean charging;
+    private boolean charging, launched;
     private int chargeTicks, cooldown, recover;
+    private final dev.nexopvp.movement.PearlBoost boost = new dev.nexopvp.movement.PearlBoost();
 
-    @Override public void reset() { super.reset(); charging = false; chargeTicks = recover = 0; }
+    @Override public void reset() { super.reset(); charging = launched = false; chargeTicks = recover = 0; boost.reset(); }
 
+    @Override public boolean busy() { return charging || launched || boost.active(); }
     @Override public CombatStyle style() { return CombatStyle.SPEAR; }
     @Override public boolean available(MinecraftClient mc) { return mc.player != null && Inv.has(mc.player, Inv::spear); }
     @Override public double offensiveness() { return 0.35; }
@@ -48,10 +50,26 @@ public final class SpearStrategy extends MeleeStrategy {
             int slot = Inv.bring(c.mc, Inv::spear, Inv::tier);
             if (slot >= 0) Inv.select(p, slot);
         }
+        if (!charging && c.cfg.spearCharge && boost.tick(c)) return;
+        if (boost.active() && p.isOnGround()) return; // pearl still in flight: no charge or second launch
         Aim.toward(p, c.aimPoint(), (float) c.cfg.aimSpeed);
         if (cooldown > 0) cooldown--;
         double d = c.s.reach;
         boolean aligned = Aim.error(p, c.aimPoint()) < 10;
+
+        if (launched && p.isOnGround() && !charging) launched = false;
+        // Wind charge at our feet: charging on the way down adds fall speed to the hit.
+        if (!charging && c.cfg.spearCharge && cooldown == 0 && p.isOnGround() && d >= 4 && d < 10 && c.s.myHpFrac > 0.5) {
+            int w = Inv.bring(c.mc, s -> Inv.is(s, "wind_charge"), s -> 0);
+            if (w >= 0) {
+                Inv.select(p, w);
+                p.setPitch(90f);
+                Controls.jump = true;
+                c.mc.interactionManager.interactItem(p, net.minecraft.util.Hand.MAIN_HAND);
+                launched = true; cooldown = 8;
+                return;
+            }
+        }
 
         if (charging) {
             chargeTicks++;
@@ -61,18 +79,19 @@ public final class SpearStrategy extends MeleeStrategy {
             boolean overshot = chargeTicks > 6 && c.s.closing < -0.05;  // they are now moving away from us
             boolean lost = chargeTicks > 8 && !aligned;
             if (contact || overshot || lost || chargeTicks > CHARGE_MAX_TICKS || p.isTouchingWater() || c.s.myHpFrac < 0.25) {
-                charging = false; chargeTicks = 0; cooldown = COOLDOWN_TICKS; recover = RECOVER_TICKS;
+                charging = false; chargeTicks = 0; cooldown = c.cfg.spearCooldown; recover = RECOVER_TICKS;
                 Controls.use = false;
             }
             return;
         }
 
         // Start a charge: enough run-up, facing them, on the ground, healthy, able to sprint.
-        boolean canCharge = c.cfg.spearCharge && cooldown == 0 && recover == 0 && p.isOnGround() && aligned
-                && d >= CHARGE_MIN && d <= CHARGE_MAX && !c.s.hazard && !p.isTouchingWater()
+        boolean falling = (launched || boost.active()) && !p.isOnGround() && p.getVelocity().y < 0;
+        boolean canCharge = c.cfg.spearCharge && cooldown == 0 && (falling || recover == 0 && p.isOnGround()) && aligned
+                && d >= (falling ? 2 : CHARGE_MIN) && d <= (falling ? 30 : CHARGE_MAX) && !c.s.hazard && !p.isTouchingWater()
                 && c.s.myHpFrac > 0.35 && p.getHungerManager().getFoodLevel() > 6;
         if (canCharge) {
-            charging = true; chargeTicks = 0;
+            charging = true; chargeTicks = 0; launched = false;
             c.ai.tracker.noteAttack();
             Controls.use = true;
             c.move.want(MovementController.Intent.CLOSE, 0.5);

@@ -18,6 +18,8 @@ public interface CombatStrategy {
 
     /** -1 (defensive) .. +1 (offensive): how the style aligns with the aggression setting. */
     double offensiveness();
+    /** Mid-manoeuvre (launch, charge): don't switch style or let a gadget take the hand. */
+    default boolean busy() { return false; }
 
     void tick(CombatContext c);
 

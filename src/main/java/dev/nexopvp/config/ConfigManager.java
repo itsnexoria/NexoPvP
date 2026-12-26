@@ -136,6 +136,14 @@ public final class ConfigManager {
         cfg.maxTargetRange = Math.max(8, Math.min(96, cfg.maxTargetRange));
         if (cfg.ignoredNames == null) cfg.ignoredNames = new java.util.ArrayList<>();
         cfg.aimSpeed = clamp(cfg.aimSpeed, 10, 90);
+        cfg.pearlWindDelay = clamp(cfg.pearlWindDelay, 0, 5);
+        cfg.wtapMaxTicks = clamp(cfg.wtapMaxTicks, 2, 12);
+        cfg.crystalDelay = clamp(cfg.crystalDelay, 1, 10);
+        cfg.obsidianDelay = clamp(cfg.obsidianDelay, 2, 20);
+        cfg.anchorDelay = clamp(cfg.anchorDelay, 1, 10);
+        cfg.spearCooldown = clamp(cfg.spearCooldown, 10, 100);
+        cfg.healDelay = clamp(cfg.healDelay, 2, 40);
+        cfg.slowFallCooldownSec = clamp(cfg.slowFallCooldownSec, 5, 30);
         if (!CORNERS.contains(cfg.hudCorner)) cfg.hudCorner = "TOP_LEFT";
         cfg.pathNodeBudget = clamp(cfg.pathNodeBudget, 100, 2000);
         cfg.practicePauseSec = clamp(cfg.practicePauseSec, 0, 30);

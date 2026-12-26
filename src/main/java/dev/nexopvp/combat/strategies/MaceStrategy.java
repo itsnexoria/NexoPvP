@@ -23,16 +23,19 @@ import java.util.function.Predicate;
  */
 public final class MaceStrategy extends MeleeStrategy {
     private final dev.nexopvp.movement.LungeChain lunge = new dev.nexopvp.movement.LungeChain();
+    private final dev.nexopvp.movement.PearlBoost boost = new dev.nexopvp.movement.PearlBoost();
     private int phase, timer, lastWind = -100, landedTicks, lastPearl = -200, comboUntil;
     private net.minecraft.util.math.Vec3d lastPos;
 
-    @Override public void reset() { super.reset(); phase = timer = landedTicks = comboUntil = 0; lastPos = null; }
+    @Override public void reset() { super.reset(); phase = timer = landedTicks = comboUntil = 0; lastPos = null; boost.reset(); }
 
     @Override public CombatStyle style() { return CombatStyle.MACE; }
     @Override public boolean available(MinecraftClient mc) { return mc.player != null && Inv.has(mc.player, Inv::mace); }
     @Override public double offensiveness() { return 0.9; }
     @Override protected Predicate<ItemStack> weapon() { return Inv::mace; }
     @Override protected double threshold() { return 0.85; }
+
+    @Override public boolean busy() { return phase != 0 || boost.active(); }
 
     private static boolean windCharge(ItemStack s) { return Inv.is(s, "wind_charge"); }
 
@@ -42,7 +45,10 @@ public final class MaceStrategy extends MeleeStrategy {
         boolean grounded = p.isOnGround();
         boolean hasWind = Inv.has(p, MaceStrategy::windCharge);
 
-        if (c.cfg.pearlMace && hasWind) {
+        if (boost.tick(c)) return;
+        if (boost.active()) { lastPos = null; if (grounded) { phase = 2; landedTicks = 0; } } // the teleport is ours: no second launch
+
+        if (c.cfg.pearlMace && hasWind && !boost.active()) {
             var pos = p.getEntityPos();
             // A jump of several blocks in one tick is the pearl teleport landing: launch immediately.
             if (lastPos != null && pos.distanceTo(lastPos) > 6) comboUntil = c.tick + 30;
@@ -75,6 +81,18 @@ public final class MaceStrategy extends MeleeStrategy {
             return; // mace re-equipped next tick
         }
 
+        // Waiting on the ground for the next launch: trade with the sword instead of standing there.
+        if (grounded && hasWind && (boost.active() || phase == 0 && c.tick - lastWind <= 40) && c.s.reach <= 3.0) {
+            int sword = Inv.bring(c.mc, Inv::swordOrAxe, Inv::tier);
+            if (sword >= 0) {
+                Inv.select(p, sword);
+                Aim.toward(p, c.aimPoint(), (float) c.cfg.aimSpeed);
+                c.move.want(MovementController.Intent.CLOSE, 2.2);
+                if (c.ready(0.9) && Aim.error(p, c.aimPoint()) < 16) c.attack();
+                return;
+            }
+        }
+
         int slot = Inv.bring(c.mc, Inv::mace, Inv::tier);
         if (slot >= 0) Inv.select(p, slot);
         if (!grounded && c.s.dist > 2.8 && phase == 2) {
@@ -96,7 +114,7 @@ public final class MaceStrategy extends MeleeStrategy {
         if (phase == 0 && grounded && hasWind && c.tick - lastWind > 40 && c.s.dist < 8 && c.s.dist > 1.5 && landedTicks > 2
                 && p.getAttackCooldownProgress(0.5f) > 0.3 && p.getHealth() >= 4 + 7 * Inv.fallFactor(p)) {
             c.move.forceJump = true;
-            phase = 1; timer = 3;
+            phase = 1; timer = 1; landedTicks = 0; // throw as soon as we leave the ground
         } else if (phase == 0 && grounded && !hasWind && c.ready(0.85) && c.s.reach < 4.0) {
             c.move.forceJump = true; // wind-free fallback: hop so the hit lands on the way down
         }

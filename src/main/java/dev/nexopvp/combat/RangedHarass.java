@@ -13,11 +13,6 @@ public final class RangedHarass {
     private boolean drawing;
     private int cd;
 
-    private static boolean arrow(net.minecraft.item.ItemStack s) {
-        String i = Inv.id(s);
-        return i.equals("arrow") || i.equals("tipped_arrow") || i.equals("spectral_arrow");
-    }
-
     /** @return true if it is using a bow or crossbow this tick (melee strategies should stand down). */
     public boolean tick(CombatContext c) {
         ClientPlayerEntity p = c.me;
@@ -25,7 +20,7 @@ public final class RangedHarass {
         if (drawing && !Inv.bowItem(p.getMainHandStack())) drawing = false; // something else took the hand: re-equip first
         double d = c.s.dist;
         boolean ok = c.cfg.rangedHarass && d > 12 && d < 40 && p.canSee(c.target) && c.s.myHpFrac > 0.35 && c.s.nearestOther > 10
-                && (Inv.has(p, CrossbowItem::isCharged) || (Inv.has(p, Inv::bowItem) && Inv.has(p, RangedHarass::arrow)));
+                && (Inv.has(p, CrossbowItem::isCharged) || (Inv.has(p, Inv::bowItem) && Inv.has(p, Inv::arrow)));
         if (!ok) { drawing = false; return false; }
         if (!drawing) {
             if (cd > 0) return false;

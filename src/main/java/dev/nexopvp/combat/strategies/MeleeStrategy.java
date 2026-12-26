@@ -33,12 +33,28 @@ public abstract class MeleeStrategy implements CombatStrategy {
         boolean covered = c.s.tBlocking && c.s.tHasShield && !c.s.tShieldDown && Aim.inFront(c.target, p.getEntityPos());
         if (covered && !Inv.axe(held)) want = Inv::axe;
         else if (!Inv.mace(held) && !p.isOnGround() && p.getVelocity().y < -0.1 && p.fallDistance >= 2.5) want = Inv::mace;
+        // Breach swap: keep the sword's charge, land the hit with a Breach mace to cut through armor.
+        if (want == null && Inv.sword(held) && c.s.tArmor > 14 && c.ready(0.95)) {
+            Predicate<ItemStack> breach = s -> Inv.mace(s) && Inv.enchantLevel(s, "breach") > 0;
+            if (Inv.has(p, breach)) {
+                int slot = Inv.bring(c.mc, breach, Inv::tier);
+                if (slot >= 0) { Inv.select(p, slot); c.attack(); return true; }
+            }
+        }
         if (want == null || !Inv.has(p, want)) return false;
         int orig = p.getInventory().getSelectedSlot();
         int slot = Inv.bring(c.mc, want, Inv::tier);
         if (slot < 0) return false;
         Inv.select(p, slot);
-        if (c.ready(0.9)) { c.attack(); return true; } // cooldown is read with the NEW item's attack speed
+        if (c.ready(0.9)) { // cooldown is read with the NEW item's attack speed
+            c.attack();
+            // Stun slam: the axe drops the shield, the mace follows in the same tick (fall damage ignores cooldown).
+            if (covered && !p.isOnGround() && p.getVelocity().y < -0.1 && p.fallDistance >= 2.5 && Inv.has(p, Inv::mace)) {
+                int mace = Inv.bring(c.mc, Inv::mace, Inv::tier);
+                if (mace >= 0) { Inv.select(p, mace); c.attack(); }
+            }
+            return true;
+        }
         Inv.select(p, orig);
         return false;
     }

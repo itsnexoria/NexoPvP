@@ -68,6 +68,8 @@ public final class AiController {
     private boolean targetHadTotem;
     public final dev.nexopvp.combat.RodTrick rod = new dev.nexopvp.combat.RodTrick();
     public final dev.nexopvp.combat.WebTrap web = new dev.nexopvp.combat.WebTrap();
+    private final dev.nexopvp.combat.SlowFallCombo slowFall = new dev.nexopvp.combat.SlowFallCombo();
+    private final dev.nexopvp.combat.LavaTrick lava = new dev.nexopvp.combat.LavaTrick();
     public final dev.nexopvp.combat.BombTrick bombs = new dev.nexopvp.combat.BombTrick();
     public final dev.nexopvp.combat.RangedHarass ranged = new dev.nexopvp.combat.RangedHarass();
 
@@ -86,6 +88,7 @@ public final class AiController {
     private int errors, errorWindowStart;
     private boolean restyle;
     private int lastSave, retreatTicks, pauseUntil;
+    public boolean cantShake; // trying to make room to heal, but they are still on us
     private boolean wasInEncounter;
 
     // ---- public API for GUI / events ----
@@ -188,7 +191,7 @@ public final class AiController {
 
         if (decide) {
             PlayerEntity best = selector.select(p, mc.world, cfg, target);
-            if (best != target) { target = best; motion.reset(); combat.dwell = 999; retreatTicks = 0; shieldDownUntil = poppedUntil = 0; targetHadTotem = false; lastAttackHitShield = false; } // new target: allow an immediate style pick
+            if (best != target) { target = best; motion.reset(); combat.dwell = 999; retreatTicks = 0; cantShake = false; shieldDownUntil = poppedUntil = 0; targetHadTotem = false; lastAttackHitShield = false; } // new target: allow an immediate style pick
             profile = target != null ? MemoryStore.profile(TargetSelector.nameOf(target)) : null;
             if (profile != null && cfg.adaptiveLearning) {
                 String kit = armorKit(target);
@@ -236,7 +239,11 @@ public final class AiController {
                     + (llm.advice() != null ? llm.advice().retreat / 100.0 : 0)
                     + (cfg.crowdAware ? 0.04 * Math.min(sit.others, 3) : 0);
             boolean canHeal = survival.canHealSafely(sit);
-            boolean wantRetreat = sit.myHpFrac < retreatFrac && (!canHeal || sit.dist < 5) && !(tick < poppedUntil && sit.myHpFrac > 0.3);
+            boolean disengage = cfg.autoHeal && sit.dist < 9 && survival.needsRoomToHeal(p)
+                    && dev.nexopvp.utils.Rules.shouldDisengage(sit.myHpFrac, survival.healThreshold(this),
+                            (target.getHealth() + target.getAbsorptionAmount()) / target.getMaxHealth());
+            boolean wantRetreat = (disengage || sit.myHpFrac < retreatFrac && (!canHeal || sit.dist < 5))
+                    && !(tick < poppedUntil && sit.myHpFrac > 0.3);
             retreatTicks = wantRetreat ? retreatTicks + interval : 0;
             // Running is not always right: finish a nearly-dead enemy, fight when cornered, and make a
             // last stand if fleeing has failed for ~6s and they are still on top of us (otherwise the
@@ -244,11 +251,12 @@ public final class AiController {
             boolean finishing = sit.tHp <= 6 && sit.dist < 5 && sit.myHpFrac > 0.15;
             boolean cornered = move.cornered && sit.dist < 4;
             boolean lastStand = retreatTicks > 120 && sit.dist < 4;
+            cantShake = disengage && retreatTicks > 40 && sit.dist < 5;
             if (survival.isBusy()) state = AiState.HEALING;
             else if (wantRetreat && !finishing && !cornered && !lastStand) state = AiState.RETREATING;
             else state = AiState.ENGAGING;
 
-            if (state == AiState.ENGAGING || restyle) {
+            if ((state == AiState.ENGAGING || restyle) && !combat.busy()) {
                 CombatStyle chosen = decision.choose(mc, sit, profile, cfg, combat, learning, llm.advice(), loadout, tick);
                 combat.setActive(chosen);
                 if (cfg.rlEnabled) tracker.recordDecision(Features.of(sit), chosen.name(), tick);
@@ -262,7 +270,7 @@ public final class AiController {
         if (tracker.active() && sit != null && target != null) {
             int b;
             if (state == AiState.HEALING || state == AiState.RETREATING) b = 0;
-            else if (tick == lastAttackTick) b = 4; // checked first: attacking resets the cooldown
+            else if (tick - lastAttackTick == 1) b = 4; // last tick: combat runs after this. Checked first: attacking resets the cooldown
             else if (sit.reach > 6.0) b = 1;
             else if (sit.reach > 3.0) b = 2;
             else b = p.getAttackCooldownProgress(0.5f) < 0.9f ? 3 : 5;
@@ -311,8 +319,9 @@ public final class AiController {
             // breaking a dangerous end crystal takes priority over everything else
         } else if (state == AiState.RETREATING) {
             move.want(MovementController.Intent.RETREAT, 8);
+            web.tick(ctx); // running web: slow the chaser
         } else if (state == AiState.ENGAGING && cfg.autonomousCombat) {
-            if (!rod.tick(ctx) && !bombs.tick(ctx) && !web.tick(ctx) && !ranged.tick(ctx)) combat.tick(ctx);
+            if (combat.busy() || !slowFall.tick(ctx) && !rod.tick(ctx) && !bombs.tick(ctx) && !web.tick(ctx) && !lava.tick(ctx) && !ranged.tick(ctx)) combat.tick(ctx);
             // Pursue a fleeing target instead of standing still when it opens a gap.
             if (cfg.pursueFleeing && sit.dist > 6 && sit.closing < -0.1) move.want(MovementController.Intent.PURSUE, 3);
         }
@@ -325,8 +334,8 @@ public final class AiController {
         Controls.apply(mc.options);
 
         if (cfg.debug && tick % 10 == 0) {
-            p.sendMessage(Text.literal(String.format(java.util.Locale.ROOT, "[AI] %s %s tgt=%s hp=%.0f%% | %s", state, combat.active,
-                    TargetSelector.nameOf(target), sit.myHpFrac * 100, decision.lastReason)), true);
+            p.sendMessage(Text.literal(String.format(java.util.Locale.ROOT, "[AI] %s %s tgt=%s hp=%.0f%% | %s | pearl boost: %s", state, combat.active,
+                    TargetSelector.nameOf(target), sit.myHpFrac * 100, decision.lastReason, dev.nexopvp.movement.PearlBoost.status)), true);
         }
     }
 

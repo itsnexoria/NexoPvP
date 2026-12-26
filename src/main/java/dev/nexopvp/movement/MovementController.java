@@ -44,12 +44,12 @@ public final class MovementController {
     public Vec3d threatPoint;     // set by AiController: centroid of all nearby enemies (retreat direction)
 
     private int scanTick;
-    private int strafeDir = 1, strafeTimer, wtapTicks, stapTicks, stuckTicks, escapeTicks;
+    private int strafeDir = 1, strafeTimer, wtapAge = -1, stapTicks, stuckTicks, escapeTicks;
     private Vec3d lastPos = Vec3d.ZERO;
     private final Random rnd = new Random();
 
     public void want(Intent i, double range) { this.intent = i; this.range = range; }
-    public void wtap() { wtapTicks = 2; }
+    public void wtap() { wtapAge = 0; }
     /** S-tap: briefly step back after a hit to reset the opponent's knockback and re-open spacing. */
     public void stap() { stapTicks = 3; }
     public Intent intent() { return intent; }
@@ -177,8 +177,11 @@ public final class MovementController {
             if (right && !safeDir(p, w, yaw + 90f)) { right = false; if (safeDir(p, w, yaw - 90f)) { left = true; strafeDir = 1; } }
         }
 
-        // W-tap: release forward briefly after a hit to reset sprint knockback.
-        if (wtapTicks > 0) { wtapTicks--; fwd = false; sprint = false; }
+        // W-tap: release forward after a hit, for as long as the target's knockback calls for.
+        if (wtapAge >= 0) {
+            if (dev.nexopvp.utils.Rules.holdWtap(wtapAge, in == Intent.CLOSE ? hd : 99, -mt.closingSpeed, cfg.wtapMaxTicks)) { wtapAge++; fwd = false; sprint = false; }
+            else wtapAge = -1;
+        }
         if (stapTicks > 0) { stapTicks--; fwd = false; sprint = false; back = true; }
         if (ns || (airborne && in == Intent.CLOSE && hd < 3.5 && ns)) sprint = false;
 

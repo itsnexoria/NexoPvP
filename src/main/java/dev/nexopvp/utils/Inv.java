@@ -75,6 +75,18 @@ public final class Inv {
         return false;
     }
 
+    public static boolean arrow(ItemStack s) {
+        String i = id(s);
+        return i.equals("arrow") || i.equals("tipped_arrow") || i.equals("spectral_arrow");
+    }
+    public static boolean slowFallingArrow(ItemStack s) {
+        if (!is(s, "tipped_arrow")) return false;
+        PotionContentsComponent pc = s.get(DataComponentTypes.POTION_CONTENTS);
+        if (pc == null) return false;
+        for (StatusEffectInstance e : pc.getEffects()) if (e.getEffectType().value() == StatusEffects.SLOW_FALLING.value()) return true;
+        return false;
+    }
+
     /** Swap an inventory stack with a hotbar slot. */
     public static void swapHotbar(MinecraftClient mc, int invIdx, int hotbar) {
         ClientPlayerEntity p = mc.player;

@@ -20,6 +20,19 @@ public final class Rules {
         return !justHit && hp - recentDps * 1.8 * 1.25 >= 6;
     }
 
+    /**
+     * Keep forward released after a hit? Two ticks always (resets sprint); then, up to maxTicks, while we are close and
+     * the hit did not push them away, so we do not run into them. Chase at once when knockback carries them off.
+     */
+    public static boolean holdWtap(int ticksSinceHit, double distance, double awaySpeed, int maxTicks) {
+        return ticksSinceHit < 2 || (ticksSinceHit < maxTicks && awaySpeed <= 0.1 && distance < 2.4);
+    }
+
+    /** Break off to make room for a slow heal: low enough to want it, and clearly losing the trade. */
+    public static boolean shouldDisengage(double hpFrac, double healThreshold, double theirFrac) {
+        return hpFrac < healThreshold && hpFrac + 0.1 < theirFrac;
+    }
+
     /** Explosion damage, assuming full exposure and Hard difficulty (deliberately pessimistic). */
     public static double explosionDamage(double distance, double power, double armor) {
         double d = distance / (2 * power);

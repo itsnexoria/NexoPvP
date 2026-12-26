@@ -20,6 +20,8 @@ public final class CombatManager {
         strategies.put(CombatStyle.CRYSTAL, new CrystalStrategy());
     }
 
+    public boolean busy() { return strategies.get(active).busy(); }
+
     public void setActive(CombatStyle s) {
         if (s != active) { active = s; dwell = 0; strategies.get(s).reset(); }
     }

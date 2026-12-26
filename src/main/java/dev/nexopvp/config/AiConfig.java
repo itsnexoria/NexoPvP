@@ -71,6 +71,12 @@ public final class AiConfig {
     public boolean crowdAware = true;            // react to several opponents at once
 
     // Explosives: opt-in, they damage terrain
+    public boolean slowFallCombo = true;         // crystal opener: slow-falling arrow, then pearl in
+    public boolean pearlWindBoost = true;        // spear: pearl up, wind charge it, charge down (needs a water bucket)
+    // Timing, in ticks unless the name says otherwise.
+    public int pearlWindDelay = 1, wtapMaxTicks = 6, crystalDelay = 2, obsidianDelay = 10, anchorDelay = 4;
+    public int spearCooldown = 45, healDelay = 8, slowFallCooldownSec = 11;
+    public boolean useLava = false;              // lava at their feet after a hit, then scooped back
     public boolean anchorBombs = false;          // respawn anchor (overworld and End)
     public boolean bedBombs = false;             // beds (Nether and End)
 
